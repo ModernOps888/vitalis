@@ -1562,3 +1562,10 @@ timeline
 *A language that writes itself.*
 
 </div>
+---
+
+## Live Architecture Showcase & Infinity Tech Stack Ecosystem
+
+- **Vitalis v1333 Interactive Compiler Showcase:** [https://infinitytechstack.uk/vitalis-v1333](https://infinitytechstack.uk/vitalis-v1333)
+- **Free Rust Systems & AI Academy (20 Modules, Cranelift JIT & CUDA PTX):** [https://infinitytechstack.uk/rust-academy](https://infinitytechstack.uk/rust-academy)
+- **Full Systems Portfolio:** [https://infinitytechstack.uk/consulting](https://infinitytechstack.uk/consulting)
