@@ -1,4 +1,4 @@
-//! Vitalis v29.0 — A JIT/AOT-compiled language with profiling & PGO,
+//! Vitalis v1333.1.1 - 450 modules: A JIT/AOT-compiled language with profiling & PGO,
 //! (Mutex, RwLock, channels, Select, WaitGroup, atomics, scoped tasks, deadlock detection),
 //! advanced type inference (Hindley-Milner Algorithm W, unification, bidirectional checking,
 //! union/intersection types, flow-sensitive narrowing),
@@ -15,7 +15,7 @@
 //! native AOT compilation, cross-compilation (x86_64, AArch64, RISC-V),
 //! and native Cranelift JIT performance.
 //!
-//! Enterprise-grade release with 82 modules spanning profiling & PGO,
+//! Enterprise-grade release with 450 modules spanning profiling & PGO,
 //! type inference, documentation generation, macro system, compile-time
 //! evaluation, iterator/generator protocol, code formatting, static linting,
 //! refinement types, algebraic effect handlers, pattern exhaustiveness analysis,
@@ -40,7 +40,7 @@
 //!                                             Python (vitalis.py)
 //! ```
 //!
-//! # Module Domains (v29.0 — 82 modules)
+//! # Module Domains (v1333.1.1 - 450 modules)
 //! - **Core Compiler**: lexer, ast, parser, types, ir, codegen, stdlib
 //! - **Async Runtime**: async_runtime (executor, tasks, channels, futures)
 //! - **Generics**: generics (type params, monomorphization, type inference, bounds)

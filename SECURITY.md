@@ -4,9 +4,8 @@
 
 | Version | Supported |
 |---------|-----------|
-| 23.x    | ✅ |
-| 22.x    | ✅ |
-| < 22.0  | ❌ |
+| 1333.x  | Supported   |
+| < 1333.0 | Unsupported |
 
 ## Reporting a Vulnerability
 
@@ -22,7 +21,7 @@ We aim to respond within 48 hours and will work to patch confirmed vulnerabiliti
 
 Vitalis is a compiler and JIT runtime. Security-relevant areas include:
 
-- **JIT code execution** — compiled code runs natively
-- **FFI boundary** — C interop via `unsafe extern "C"` functions
-- **Memory safety** — raw pointer handling in hotpath and bridge modules
-- **Input validation** — malformed `.sl` source handling
+- **JIT code execution** - compiled code runs natively
+- **FFI boundary** - C interop via `unsafe extern "C"` functions
+- **Memory safety** - raw pointer handling in hotpath and bridge modules
+- **Input validation** - malformed `.sl` source handling

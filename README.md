@@ -2,7 +2,7 @@
 
 <!-- ═══════════════════════════════════════════════════════════ -->
 <!--                     VITALIS HEADER                         -->
-<!-- README last synced: 2026-12-14 (v1333.1.0)                 -->
+<!-- README last synced: 2026-12-14 (v1333.1.1)                 -->
 <!-- ═══════════════════════════════════════════════════════════ -->
 
 # 🧬 Vitalis
@@ -11,7 +11,7 @@
 
 [![Rust](https://img.shields.io/badge/Rust-Edition_2024-b7410e?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Tests](https://img.shields.io/badge/Tests-7%2C424_Passing-00c853?style=for-the-badge&logo=checkmarx&logoColor=white)](#-test-suite)
-[![LOC](https://img.shields.io/badge/LOC-189%2C000+-blue?style=for-the-badge&logo=slickpic&logoColor=white)](#-architecture)
+[![LOC](https://img.shields.io/badge/LOC-214%2C000+-blue?style=for-the-badge&logo=slickpic&logoColor=white)](#-architecture)
 [![License](https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-yellow?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](LICENSE-MIT)
 [![Modules](https://img.shields.io/badge/Modules-450_Lib_/_455_Files-purple?style=for-the-badge&logo=v&logoColor=white)](#-architecture)
 
@@ -47,7 +47,7 @@ self-modifying programs, genetic code evolution, and real-time fitness tracking.
 </td>
 <td width="20%" align="center">
 
-**189,000+**<br>
+**214,000+**<br>
 <sub>Lines of Rust</sub>
 
 </td>
@@ -997,7 +997,7 @@ flowchart TB
 
 ## 🧪 Test Suite
 
-7,424 unit tests across every compiler stage and subsystem (v1333.1.0):
+7,424 unit tests across every compiler stage and subsystem (v1333.1.1):
 
 ```
 $ cargo test
@@ -1537,12 +1537,12 @@ timeline
         : Neural parser, neural type inference, neural optimizer
         : Spike scheduler, synaptic allocator, predictive execution
 
-    v601-v1333.1.0 · Research, Hardening & Experimental Modules
+    v601-v1333.1.1 · Research, Hardening & Experimental Modules
         : Cognitive compiler architecture (semantic understanding, self-aware optimization)
         : Neural compilation pipeline (neural register allocation, scheduling)
         : Structural scaffolds for consciousness, AGI, and meta-cognition research
         : Post-singularity naming conventions (these modules are experimental placeholders)
-        : 7,424 tests passing · 450 library modules (455 files) · 189,000+ LOC
+        : 7,424 tests passing · 450 library modules (455 files) · 214,000+ LOC
 ```
 
 <br>

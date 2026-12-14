@@ -2,7 +2,7 @@
   "name": "vitalis",
   "displayName": "Vitalis Language",
   "description": "Language support for Vitalis (.sl files) via the Vitalis LSP server",
-  "version": "0.1.0",
+  "version": "1333.1.1",
   "publisher": "ModernOps888",
   "license": "MIT",
   "repository": {
