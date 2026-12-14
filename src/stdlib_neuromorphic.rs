@@ -266,86 +266,81 @@ pub extern "C" fn slang_neuro_stdlib_count() -> i64 {
 mod tests {
     use super::*;
 
-    fn reset() {
+    static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    fn reset_guard() -> std::sync::MutexGuard<'static, ()> {
+        let g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         slang_neuro_reset();
         slang_neuro_trace_clear();
+        g
     }
 
     #[test]
     fn test_add_lif() {
-        reset();
+        let _g = reset_guard();
         slang_neuro_add_lif(0);
         assert_eq!(slang_neuro_neuron_count(), 1);
-        reset();
     }
 
     #[test]
     fn test_add_izhikevich() {
-        reset();
+        let _g = reset_guard();
         slang_neuro_add_izhikevich(0);
         assert_eq!(slang_neuro_neuron_count(), 1);
-        reset();
     }
 
     #[test]
     fn test_add_adex() {
-        reset();
+        let _g = reset_guard();
         slang_neuro_add_adex(0);
         assert_eq!(slang_neuro_neuron_count(), 1);
-        reset();
     }
 
     #[test]
     fn test_connect() {
-        reset();
+        let _g = reset_guard();
         slang_neuro_add_lif(0);
         slang_neuro_add_lif(1);
         slang_neuro_connect(0, 1, f64::to_bits(0.5) as i64);
         assert_eq!(slang_neuro_synapse_count(), 1);
-        reset();
     }
 
     #[test]
     fn test_connect_stdp() {
-        reset();
+        let _g = reset_guard();
         slang_neuro_add_lif(0);
         slang_neuro_add_lif(1);
         slang_neuro_connect_stdp(0, 1, f64::to_bits(0.5) as i64, f64::to_bits(0.01) as i64);
         assert_eq!(slang_neuro_synapse_count(), 1);
-        reset();
     }
 
     #[test]
     fn test_add_population() {
-        reset();
+        let _g = reset_guard();
         let count = slang_neuro_add_population(0, 10);
         assert_eq!(count, 10);
         assert_eq!(slang_neuro_neuron_count(), 10);
-        reset();
     }
 
     #[test]
     fn test_connect_populations() {
-        reset();
+        let _g = reset_guard();
         slang_neuro_add_population(0, 3);
         slang_neuro_add_population(10, 4);
         let conns = slang_neuro_connect_populations(0, 3, 10, 4, f64::to_bits(0.1) as i64);
         assert_eq!(conns, 12); // 3 * 4
-        reset();
     }
 
     #[test]
     fn test_step_no_spikes() {
-        reset();
+        let _g = reset_guard();
         slang_neuro_add_lif(0);
         let spiked = slang_neuro_step(f64::to_bits(0.1) as i64);
         assert_eq!(spiked, 0); // no input, no spikes
-        reset();
     }
 
     #[test]
     fn test_step_with_input() {
-        reset();
+        let _g = reset_guard();
         slang_neuro_add_lif(0);
         let mut total = 0i64;
         for _ in 0..500 {
@@ -356,24 +351,19 @@ mod tests {
             );
         }
         assert!(total > 0, "Neuron should spike with strong input");
-        reset();
     }
 
     #[test]
     fn test_simulate() {
-        reset();
+        let _g = reset_guard();
         slang_neuro_add_lif(0);
         let spikes = slang_neuro_simulate(100, f64::to_bits(0.1) as i64);
         assert_eq!(spikes, 0); // no input
-        reset();
     }
 
     #[test]
     fn test_total_spikes_after_input() {
-        // Serialize access to GLOBAL_NETWORK to avoid races with other tests
-        let _lock = GLOBAL_NETWORK.lock().unwrap();
-        drop(_lock);
-        reset();
+        let _g = reset_guard();
         slang_neuro_add_lif(0);
         for _ in 0..500 {
             slang_neuro_step_input(
@@ -383,22 +373,20 @@ mod tests {
             );
         }
         let spikes = slang_neuro_total_spikes();
-        reset();
         assert!(spikes > 0, "LIF neuron should spike with 500 steps of 50.0 current");
     }
 
     #[test]
     fn test_get_voltage() {
-        reset();
+        let _g = reset_guard();
         slang_neuro_add_lif(0);
         let v = f64::from_bits(slang_neuro_get_voltage(0) as u64);
         assert!(v < 0.0); // resting potential is negative
-        reset();
     }
 
     #[test]
     fn test_reset_network() {
-        reset();
+        let _g = reset_guard();
         slang_neuro_add_lif(0);
         assert_eq!(slang_neuro_neuron_count(), 1);
         slang_neuro_reset();
@@ -427,16 +415,15 @@ mod tests {
 
     #[test]
     fn test_trace_record() {
-        reset();
+        let _g = reset_guard();
         slang_neuro_trace_record(0, 1, 2);
         slang_neuro_trace_record(10, 1, 3);
         assert_eq!(slang_neuro_trace_len(), 2);
-        reset();
     }
 
     #[test]
     fn test_trace_clear() {
-        reset();
+        let _g = reset_guard();
         slang_neuro_trace_record(0, 1, 2);
         slang_neuro_trace_clear();
         assert_eq!(slang_neuro_trace_len(), 0);
@@ -444,14 +431,13 @@ mod tests {
 
     #[test]
     fn test_trace_rate() {
-        reset();
+        let _g = reset_guard();
         for i in 0..10 {
             slang_neuro_trace_record(i * 1000, 0, 1);
         }
         let rate_bits = slang_neuro_trace_rate(0, 10000);
         let rate = f64::from_bits(rate_bits as u64);
         assert!(rate > 0.0);
-        reset();
     }
 
     #[test]
@@ -461,11 +447,10 @@ mod tests {
 
     #[test]
     fn test_nonexistent_neuron() {
-        reset();
+        let _g = reset_guard();
         let v = slang_neuro_get_voltage(999);
         assert_eq!(v, 0);
         let s = slang_neuro_get_spikes(999);
         assert_eq!(s, 0);
-        reset();
     }
 }

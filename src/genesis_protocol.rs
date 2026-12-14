@@ -41,11 +41,17 @@ pub extern "C" fn gen_generation() -> u32 { GenesisProtocol::generation() }
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test] fn test_spawn() { GenesisProtocol::reset(); GenesisProtocol::spawn("nova"); assert_eq!(GenesisProtocol::spawned_count(), 1); }
-    #[test] fn test_add_protocol() { GenesisProtocol::reset(); GenesisProtocol::add_protocol("bootstrap", vec!["lex".into(), "parse".into()]); assert_eq!(GenesisProtocol::protocol_count(), 1); }
-    #[test] fn test_generation_increments() { GenesisProtocol::reset(); GenesisProtocol::spawn("a"); GenesisProtocol::spawn("b"); assert_eq!(GenesisProtocol::generation(), 2); }
-    #[test] fn test_multiple_spawns() { GenesisProtocol::reset(); for i in 0..3 { GenesisProtocol::spawn(&format!("lang{}", i)); } assert_eq!(GenesisProtocol::spawned_count(), 3); }
-    #[test] fn test_protocol_steps() { GenesisProtocol::reset(); GenesisProtocol::add_protocol("p", vec!["a".into()]); assert_eq!(STATE.lock().unwrap().protocols[0].1.len(), 1); }
-    #[test] fn test_initial_generation() { GenesisProtocol::reset(); assert_eq!(GenesisProtocol::generation(), 0); }
-    #[test] fn test_reset() { GenesisProtocol::reset(); GenesisProtocol::spawn("x"); GenesisProtocol::reset(); assert_eq!(GenesisProtocol::spawned_count(), 0); }
+    static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    fn reset_guard() -> std::sync::MutexGuard<'static, ()> {
+        let g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        GenesisProtocol::reset();
+        g
+    }
+    #[test] fn test_spawn() { let _g = reset_guard(); GenesisProtocol::spawn("nova"); assert_eq!(GenesisProtocol::spawned_count(), 1); }
+    #[test] fn test_add_protocol() { let _g = reset_guard(); GenesisProtocol::add_protocol("bootstrap", vec!["lex".into(), "parse".into()]); assert_eq!(GenesisProtocol::protocol_count(), 1); }
+    #[test] fn test_generation_increments() { let _g = reset_guard(); GenesisProtocol::spawn("a"); GenesisProtocol::spawn("b"); assert_eq!(GenesisProtocol::generation(), 2); }
+    #[test] fn test_multiple_spawns() { let _g = reset_guard(); for i in 0..3 { GenesisProtocol::spawn(&format!("lang{}", i)); } assert_eq!(GenesisProtocol::spawned_count(), 3); }
+    #[test] fn test_protocol_steps() { let _g = reset_guard(); GenesisProtocol::add_protocol("p", vec!["a".into()]); assert_eq!(STATE.lock().unwrap().protocols[0].1.len(), 1); }
+    #[test] fn test_initial_generation() { let _g = reset_guard(); assert_eq!(GenesisProtocol::generation(), 0); }
+    #[test] fn test_reset() { let _g = reset_guard(); GenesisProtocol::spawn("x"); GenesisProtocol::reset(); assert_eq!(GenesisProtocol::spawned_count(), 0); }
 }

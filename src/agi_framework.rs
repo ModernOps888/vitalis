@@ -64,10 +64,16 @@ pub extern "C" fn agi_cycles() -> i64 { STATE.lock().unwrap().learning_cycles as
 #[cfg(test)]
 mod tests {
     use super::*;
+    static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    fn reset_guard() -> std::sync::MutexGuard<'static, ()> {
+        let g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        AgiFramework::reset();
+        g
+    }
 
-    #[test] fn test_perceive() { AgiFramework::reset(); let e = AgiFramework::perceive("hello"); assert!(!e.is_empty()); }
-    #[test] fn test_reason() { AgiFramework::reset(); let d = AgiFramework::reason(&[3.0, 3.0]); assert_eq!(d, "act_high"); }
-    #[test] fn test_act() { AgiFramework::reset(); assert!(AgiFramework::act("go")); }
-    #[test] fn test_learning_cycles() { AgiFramework::reset(); AgiFramework::perceive("x"); AgiFramework::reason(&[1.0]); assert!(AgiFramework::learning_cycles() >= 2); }
-    #[test] fn test_ffi_cycles() { AgiFramework::reset(); assert_eq!(agi_cycles(), 0); }
+    #[test] fn test_perceive() { let _g = reset_guard(); let e = AgiFramework::perceive("hello"); assert!(!e.is_empty()); }
+    #[test] fn test_reason() { let _g = reset_guard(); let d = AgiFramework::reason(&[3.0, 3.0]); assert_eq!(d, "act_high"); }
+    #[test] fn test_act() { let _g = reset_guard(); assert!(AgiFramework::act("go")); }
+    #[test] fn test_learning_cycles() { let _g = reset_guard(); AgiFramework::perceive("x"); AgiFramework::reason(&[1.0]); assert!(AgiFramework::learning_cycles() >= 2); }
+    #[test] fn test_ffi_cycles() { let _g = reset_guard(); assert_eq!(agi_cycles(), 0); }
 }

@@ -339,16 +339,30 @@ impl DocSiteGenerator {
     }
 
     fn render_page(&self, page: &DocPage) -> String {
+        let page_title = escape_html(&page.title);
+        let site_title = escape_html(&self.config.title);
+        let css = escape_css(&self.config.theme.to_css());
         let mut html = format!(
             "<!DOCTYPE html><html><head><title>{} - {}</title><style>{}</style></head><body>",
-            page.title, self.config.title, self.config.theme.to_css()
+            page_title, site_title, css
         );
-        html.push_str(&format!("<h1>{}</h1>", page.title));
+        html.push_str(&format!("<h1>{}</h1>", page_title));
         for section in &page.sections {
-            html.push_str(&format!("<h{} id=\"{}\">{}</h{}>", section.level, section.id, section.title, section.level));
-            html.push_str(&format!("<div>{}</div>", section.content));
+            let level = section.level.clamp(1, 6);
+            html.push_str(&format!(
+                "<h{} id=\"{}\">{}</h{}>",
+                level,
+                escape_html(&section.id),
+                escape_html(&section.title),
+                level
+            ));
+            html.push_str(&format!("<div>{}</div>", escape_html(&section.content)));
             for block in &section.code_blocks {
-                html.push_str(&format!("<pre><code class=\"language-{}\">{}</code></pre>", block.language, block.code));
+                html.push_str(&format!(
+                    "<pre><code class=\"language-{}\">{}</code></pre>",
+                    escape_html(&block.language),
+                    escape_html(&block.code)
+                ));
             }
         }
         html.push_str("</body></html>");
@@ -356,12 +370,18 @@ impl DocSiteGenerator {
     }
 
     fn render_index(&self) -> String {
+        let site_title = escape_html(&self.config.title);
         let mut html = format!(
             "<!DOCTYPE html><html><head><title>{}</title></head><body><h1>{}</h1><ul>",
-            self.config.title, self.config.title
+            site_title, site_title
         );
         for page in &self.pages {
-            html.push_str(&format!("<li><a href=\"{}\">{}</a></li>", page.path, page.title));
+            let href = sanitize_href(&page.path);
+            html.push_str(&format!(
+                "<li><a href=\"{}\">{}</a></li>",
+                escape_html(href),
+                escape_html(&page.title)
+            ));
         }
         html.push_str("</ul></body></html>");
         html
@@ -373,6 +393,35 @@ impl DocSiteGenerator {
 
     pub fn search(&self, query: &str) -> Vec<SearchResult> {
         self.search_index.search(query)
+    }
+}
+
+fn escape_html(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#x27;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn escape_css(input: &str) -> String {
+    input.replace('<', "\\3c ").replace('>', "\\3e ")
+}
+
+fn sanitize_href(href: &str) -> &str {
+    let trimmed = href.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.starts_with("javascript:") || lower.starts_with("data:") || lower.starts_with("vbscript:") {
+        "#"
+    } else {
+        trimmed
     }
 }
 
@@ -553,5 +602,45 @@ mod tests {
         let html = &output["api/foo.html"];
         assert!(html.contains("<!DOCTYPE html>"));
         assert!(html.contains("<h1>Module foo</h1>"));
+    }
+
+    #[test]
+    fn test_html_xss_escaping() {
+        let config = SiteConfig {
+            title: "<script>alert(1)</script>".into(),
+            base_url: "/".into(),
+            theme: Theme::light(),
+            versions: vec![],
+            current_version: "1.0".into(),
+        };
+        let mut generator = DocSiteGenerator::new(config);
+        generator.add_page(DocPage {
+            path: "javascript:alert(1)".into(),
+            title: "<img src=x onerror=alert(1)>".into(),
+            content: "hello".into(),
+            kind: PageKind::Guide,
+            version: "1.0".into(),
+            sections: vec![DocSection {
+                id: "s\" onclick=\"alert(1)".into(),
+                title: "<b>Sec</b>".into(),
+                content: "<script>evil()</script>".into(),
+                level: 99,
+                code_blocks: vec![CodeBlock {
+                    language: "rust\"><script>".into(),
+                    code: "<script>x</script>".into(),
+                    is_runnable: false,
+                    expected_output: None,
+                }],
+            }],
+        });
+        let output = generator.generate();
+        let page_html = &output["javascript:alert(1)"];
+        assert!(!page_html.contains("<script>"));
+        assert!(!page_html.contains("<img "));
+        assert!(page_html.contains("&lt;script&gt;"));
+        assert!(page_html.contains("<h6 "));
+        let idx_html = &output["index.html"];
+        assert!(!idx_html.contains("href=\"javascript:"));
+        assert!(idx_html.contains("href=\"#\""));
     }
 }

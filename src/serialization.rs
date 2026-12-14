@@ -791,121 +791,152 @@ fn json_get_path(value: &JsonValue, path: &str) -> Option<JsonValue> {
 
 // ─── FFI Layer ──────────────────────────────────────────────────────
 
+unsafe fn cstr_or_empty<'a>(ptr: *const c_char) -> &'a str {
+    if ptr.is_null() {
+        return "";
+    }
+    unsafe { CStr::from_ptr(ptr) }.to_str().unwrap_or("")
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_json_parse(input: *const c_char) -> *mut c_char {
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let result = match JsonParser::new(input).parse() {
-        Ok(val) => json_stringify(&val, false),
-        Err(e) => format!("{{\"error\":{}}}", json_escape_string(&e)),
-    };
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let input = unsafe { cstr_or_empty(input) };
+        let result = match JsonParser::new(input).parse() {
+            Ok(val) => json_stringify(&val, false),
+            Err(e) => format!("{{\"error\":{}}}", json_escape_string(&e)),
+        };
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_json_stringify(input: *const c_char, pretty: i64) -> *mut c_char {
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let result = match JsonParser::new(input).parse() {
-        Ok(val) => json_stringify(&val, pretty != 0),
-        Err(e) => format!("{{\"error\":{}}}", json_escape_string(&e)),
-    };
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let input = unsafe { cstr_or_empty(input) };
+        let result = match JsonParser::new(input).parse() {
+            Ok(val) => json_stringify(&val, pretty != 0),
+            Err(e) => format!("{{\"error\":{}}}", json_escape_string(&e)),
+        };
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_json_get(json: *const c_char, path: *const c_char) -> *mut c_char {
-    let json = unsafe { CStr::from_ptr(json) }.to_str().unwrap_or("");
-    let path = unsafe { CStr::from_ptr(path) }.to_str().unwrap_or("");
-    let result = match JsonParser::new(json).parse() {
-        Ok(val) => match json_get_path(&val, path) {
-            Some(v) => json_stringify(&v, false),
-            None => "null".into(),
-        },
-        Err(_) => "null".into(),
-    };
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let json = unsafe { cstr_or_empty(json) };
+        let path = unsafe { cstr_or_empty(path) };
+        let result = match JsonParser::new(json).parse() {
+            Ok(val) => match json_get_path(&val, path) {
+                Some(v) => json_stringify(&v, false),
+                None => "null".into(),
+            },
+            Err(_) => "null".into(),
+        };
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_ser_base64_encode(input: *const c_char) -> *mut c_char {
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let result = base64_encode(input.as_bytes());
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let input = unsafe { cstr_or_empty(input) };
+        let result = base64_encode(input.as_bytes());
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_ser_base64_decode(input: *const c_char) -> *mut c_char {
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let result = match base64_decode(input) {
-        Ok(bytes) => String::from_utf8(bytes).unwrap_or_default(),
-        Err(_) => String::new(),
-    };
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let input = unsafe { cstr_or_empty(input) };
+        let result = match base64_decode(input) {
+            Ok(bytes) => String::from_utf8(bytes).unwrap_or_default(),
+            Err(_) => String::new(),
+        };
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_ser_hex_encode(input: *const c_char) -> *mut c_char {
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let result = hex_encode(input.as_bytes());
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let input = unsafe { cstr_or_empty(input) };
+        let result = hex_encode(input.as_bytes());
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_ser_hex_decode(input: *const c_char) -> *mut c_char {
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let result = match hex_decode(input) {
-        Ok(bytes) => String::from_utf8(bytes).unwrap_or_default(),
-        Err(_) => String::new(),
-    };
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let input = unsafe { cstr_or_empty(input) };
+        let result = match hex_decode(input) {
+            Ok(bytes) => String::from_utf8(bytes).unwrap_or_default(),
+            Err(_) => String::new(),
+        };
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_ser_url_encode(input: *const c_char) -> *mut c_char {
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let result = url_encode(input);
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let input = unsafe { cstr_or_empty(input) };
+        let result = url_encode(input);
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_ser_url_decode(input: *const c_char) -> *mut c_char {
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let result = url_decode(input).unwrap_or_default();
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let input = unsafe { cstr_or_empty(input) };
+        let result = url_decode(input).unwrap_or_default();
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_msgpack_roundtrip(input: *const c_char) -> *mut c_char {
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let result = match JsonParser::new(input).parse() {
-        Ok(val) => {
-            let encoded = msgpack_encode(&val);
-            match msgpack_decode(&encoded) {
-                Ok((decoded, _)) => json_stringify(&decoded, false),
-                Err(e) => format!("{{\"error\":{}}}", json_escape_string(&e)),
+    std::panic::catch_unwind(|| {
+        let input = unsafe { cstr_or_empty(input) };
+        let result = match JsonParser::new(input).parse() {
+            Ok(val) => {
+                let encoded = msgpack_encode(&val);
+                match msgpack_decode(&encoded) {
+                    Ok((decoded, _)) => json_stringify(&decoded, false),
+                    Err(e) => format!("{{\"error\":{}}}", json_escape_string(&e)),
+                }
             }
-        }
-        Err(e) => format!("{{\"error\":{}}}", json_escape_string(&e)),
-    };
-    CString::new(result).unwrap().into_raw()
+            Err(e) => format!("{{\"error\":{}}}", json_escape_string(&e)),
+        };
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_varint_encode(n: i64) -> *mut c_char {
-    let encoded = varint_encode(n as u64);
-    let result = base64_encode(&encoded);
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let encoded = varint_encode(n as u64);
+        let result = base64_encode(&encoded);
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_varint_decode(input: *const c_char) -> i64 {
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    match base64_decode(input) {
-        Ok(bytes) => match varint_decode(&bytes) {
-            Ok((val, _)) => val as i64,
+    std::panic::catch_unwind(|| {
+        let input = unsafe { cstr_or_empty(input) };
+        match base64_decode(input) {
+            Ok(bytes) => match varint_decode(&bytes) {
+                Ok((val, _)) => val as i64,
+                Err(_) => -1,
+            },
             Err(_) => -1,
-        },
-        Err(_) => -1,
-    }
+        }
+    }).unwrap_or(-1)
 }
 
 // ─── Tests ──────────────────────────────────────────────────────────

@@ -4,7 +4,7 @@
 written in `.sl`, compiled by `vtc` (Stage 0), and the resulting binary re-compiles itself
 identically (fixpoint). After bootstrap, Rust is only a historical artifact.
 
-**Location**: `C:\Vitalis-V60` (active) / `C:\Vitalis-OSS` (frozen v59 backup)
+**Location**: `vitalis/` repository root (evolved from v59 baseline)
 
 ---
 
@@ -263,7 +263,7 @@ the self-hosting pipeline works end-to-end.
 ## File Layout
 
 ```
-C:\Vitalis-V60\
+vitalis/
 ├── compiler/                     <- The Vitalis-in-Vitalis compiler
 │   ├── lexer.sl                  Phase 1: Tokenizer (660 LOC)
 │   ├── parser.sl                 Phase 2: Recursive-descent parser (1,056 LOC)

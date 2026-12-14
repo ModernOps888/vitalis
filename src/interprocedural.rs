@@ -119,18 +119,23 @@ pub extern "C" fn slang_ipa_clear() -> i64 {
 mod tests {
     use super::*;
 
-    fn reset() { slang_ipa_clear(); }
+    static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    fn reset() -> std::sync::MutexGuard<'static, ()> {
+        let g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        slang_ipa_clear();
+        g
+    }
 
     #[test]
     fn test_add_edge() {
-        reset();
+        let _g = reset();
         let count = slang_ipa_add_edge(1, 2);
         assert_eq!(count, 1);
     }
 
     #[test]
     fn test_call_graph_size() {
-        reset();
+        let _g = reset();
         slang_ipa_add_edge(1, 2);
         slang_ipa_add_edge(1, 3);
         slang_ipa_add_edge(2, 3);
@@ -139,7 +144,7 @@ mod tests {
 
     #[test]
     fn test_duplicate_edge() {
-        reset();
+        let _g = reset();
         slang_ipa_add_edge(1, 2);
         slang_ipa_add_edge(1, 2);
         assert_eq!(slang_ipa_call_graph_size(), 2);
@@ -147,7 +152,7 @@ mod tests {
 
     #[test]
     fn test_mark_pure() {
-        reset();
+        let _g = reset();
         slang_ipa_mark_pure(1);
         slang_ipa_mark_pure(2);
         assert_eq!(slang_ipa_pure_functions(), 2);
@@ -155,7 +160,7 @@ mod tests {
 
     #[test]
     fn test_pure_idempotent() {
-        reset();
+        let _g = reset();
         slang_ipa_mark_pure(1);
         slang_ipa_mark_pure(1);
         assert_eq!(slang_ipa_pure_functions(), 1);
@@ -163,7 +168,7 @@ mod tests {
 
     #[test]
     fn test_const_args() {
-        reset();
+        let _g = reset();
         slang_ipa_record_const_args(1, 3);
         slang_ipa_record_const_args(2, 1);
         assert_eq!(slang_ipa_const_args(), 2);
@@ -171,7 +176,7 @@ mod tests {
 
     #[test]
     fn test_summary_packed() {
-        reset();
+        let _g = reset();
         slang_ipa_add_edge(1, 2);
         slang_ipa_add_edge(3, 4);
         let s = slang_ipa_summary();
@@ -183,7 +188,7 @@ mod tests {
 
     #[test]
     fn test_clear() {
-        reset();
+        let _g = reset();
         slang_ipa_add_edge(1, 2);
         slang_ipa_mark_pure(1);
         slang_ipa_record_const_args(1, 2);
@@ -195,21 +200,21 @@ mod tests {
 
     #[test]
     fn test_empty_graph() {
-        reset();
+        let _g = reset();
         assert_eq!(slang_ipa_call_graph_size(), 0);
         assert_eq!(slang_ipa_summary(), 0);
     }
 
     #[test]
     fn test_self_call() {
-        reset();
+        let _g = reset();
         slang_ipa_add_edge(1, 1); // recursive
         assert_eq!(slang_ipa_call_graph_size(), 1);
     }
 
     #[test]
     fn test_chain_call() {
-        reset();
+        let _g = reset();
         for i in 0..10 {
             slang_ipa_add_edge(i, i + 1);
         }
@@ -218,7 +223,7 @@ mod tests {
 
     #[test]
     fn test_star_topology() {
-        reset();
+        let _g = reset();
         for i in 1..=5 {
             slang_ipa_add_edge(0, i);
         }
@@ -227,7 +232,7 @@ mod tests {
 
     #[test]
     fn test_const_args_update() {
-        reset();
+        let _g = reset();
         slang_ipa_record_const_args(1, 2);
         slang_ipa_record_const_args(1, 5); // update
         assert_eq!(slang_ipa_const_args(), 1);
@@ -235,7 +240,7 @@ mod tests {
 
     #[test]
     fn test_mixed_operations() {
-        reset();
+        let _g = reset();
         slang_ipa_add_edge(1, 2);
         slang_ipa_add_edge(2, 3);
         slang_ipa_mark_pure(2);
@@ -248,14 +253,14 @@ mod tests {
 
     #[test]
     fn test_negative_fn_id() {
-        reset();
+        let _g = reset();
         slang_ipa_add_edge(-1, -2);
         assert_eq!(slang_ipa_call_graph_size(), 2);
     }
 
     #[test]
     fn test_clear_returns_caller_count() {
-        reset();
+        let _g = reset();
         slang_ipa_add_edge(1, 2);
         slang_ipa_add_edge(3, 4);
         let n = slang_ipa_clear();
@@ -264,7 +269,7 @@ mod tests {
 
     #[test]
     fn test_large_graph() {
-        reset();
+        let _g = reset();
         for i in 0..50 {
             slang_ipa_add_edge(i, i + 1);
             if i % 5 == 0 {
@@ -277,7 +282,7 @@ mod tests {
 
     #[test]
     fn test_bidirectional_edges() {
-        reset();
+        let _g = reset();
         slang_ipa_add_edge(1, 2);
         slang_ipa_add_edge(2, 1); // mutual recursion
         assert_eq!(slang_ipa_call_graph_size(), 2);
@@ -285,7 +290,7 @@ mod tests {
 
     #[test]
     fn test_zero_fn_id() {
-        reset();
+        let _g = reset();
         slang_ipa_add_edge(0, 1);
         slang_ipa_mark_pure(0);
         assert_eq!(slang_ipa_pure_functions(), 1);

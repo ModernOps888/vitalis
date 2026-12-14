@@ -501,13 +501,21 @@ pub extern "C" fn vitalis_data_len(id: i64) -> i64 {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_data_parse_csv(text_ptr: *const u8, text_len: i64, has_header: i64, label_col: i64) -> i64 {
-    let text = unsafe { std::str::from_utf8_unchecked(std::slice::from_raw_parts(text_ptr, text_len as usize)) };
-    let lc = if label_col >= 0 { Some(label_col as usize) } else { None };
-    let dataset = parse_csv(text, has_header != 0, lc);
-    let id = next_data_id();
-    let mut store = data_store();
-    store.get_or_insert_with(HashMap::new).insert(id, dataset);
-    id
+    std::panic::catch_unwind(|| {
+        if text_ptr.is_null() || text_len < 0 {
+            return -1;
+        }
+        let bytes = unsafe { std::slice::from_raw_parts(text_ptr, text_len as usize) };
+        let Ok(text) = std::str::from_utf8(bytes) else {
+            return -1;
+        };
+        let lc = if label_col >= 0 { Some(label_col as usize) } else { None };
+        let dataset = parse_csv(text, has_header != 0, lc);
+        let id = next_data_id();
+        let mut store = data_store();
+        store.get_or_insert_with(HashMap::new).insert(id, dataset);
+        id
+    }).unwrap_or(-1)
 }
 
 #[unsafe(no_mangle)]

@@ -30,6 +30,24 @@ fn alloc_cstring(s: &str) -> *mut c_char {
         .into_raw()
 }
 
+/// Safely convert a nullable C string pointer to `&str`.
+///
+/// # Safety
+/// If `ptr` is non-null, it must point to a valid null-terminated C string.
+unsafe fn cstr_to_str<'a>(ptr: *const c_char) -> Result<&'a str, &'static str> {
+    if ptr.is_null() {
+        return Err("null pointer");
+    }
+    unsafe { CStr::from_ptr(ptr) }
+        .to_str()
+        .map_err(|_| "invalid UTF-8")
+}
+
+/// Guard an `extern "C"` entry point against Rust panics crossing the FFI boundary.
+fn ffi_catch<T>(default: T, f: impl FnOnce() -> T) -> T {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or(default)
+}
+
 /// Allocate a C string into the error out-parameter.
 /// Called from within `unsafe extern "C"` functions only.
 fn write_error(error_out: *mut *mut c_char, msg: &str) {
@@ -64,21 +82,23 @@ fn json_escape(s: &str) -> String {
 /// `source` must be a valid null-terminated C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slang_compile_and_run(source: *const c_char, error_out: *mut *mut c_char) -> i64 {
-    let source = match unsafe { CStr::from_ptr(source) }.to_str() {
-        Ok(s) => s,
-        Err(e) => {
-            write_error(error_out, &format!("invalid UTF-8 source: {}", e));
-            return i64::MIN;
-        }
-    };
+    ffi_catch(i64::MIN, || {
+        let source = match unsafe { cstr_to_str(source) } {
+            Ok(s) => s,
+            Err(e) => {
+                write_error(error_out, &format!("invalid source: {}", e));
+                return i64::MIN;
+            }
+        };
 
-    match crate::codegen::compile_and_run(source) {
-        Ok(result) => result,
-        Err(e) => {
-            write_error(error_out, &e);
-            i64::MIN
+        match crate::codegen::compile_and_run(source) {
+            Ok(result) => result,
+            Err(e) => {
+                write_error(error_out, &e);
+                i64::MIN
+            }
         }
-    }
+    })
 }
 
 /// Compile and JIT-execute a Vitalis `.sl` file by path.
@@ -90,27 +110,29 @@ pub unsafe extern "C" fn slang_compile_and_run(source: *const c_char, error_out:
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vitalis_run_file(path: *const c_char, error_out: *mut *mut c_char) -> i64 {
     use std::fs;
-    let path_str = match unsafe { CStr::from_ptr(path) }.to_str() {
-        Ok(s) => s,
-        Err(e) => {
-            write_error(error_out, &format!("invalid UTF-8 path: {}", e));
-            return i64::MIN;
+    ffi_catch(i64::MIN, || {
+        let path_str = match unsafe { cstr_to_str(path) } {
+            Ok(s) => s,
+            Err(e) => {
+                write_error(error_out, &format!("invalid path: {}", e));
+                return i64::MIN;
+            }
+        };
+        let source = match fs::read_to_string(path_str) {
+            Ok(s) => s,
+            Err(e) => {
+                write_error(error_out, &format!("cannot read file '{}': {}", path_str, e));
+                return i64::MIN;
+            }
+        };
+        match crate::codegen::compile_and_run(&source) {
+            Ok(result) => result,
+            Err(e) => {
+                write_error(error_out, &e);
+                i64::MIN
+            }
         }
-    };
-    let source = match fs::read_to_string(path_str) {
-        Ok(s) => s,
-        Err(e) => {
-            write_error(error_out, &format!("cannot read file '{}': {}", path_str, e));
-            return i64::MIN;
-        }
-    };
-    match crate::codegen::compile_and_run(&source) {
-        Ok(result) => result,
-        Err(e) => {
-            write_error(error_out, &e);
-            i64::MIN
-        }
-    }
+    })
 }
 
 /// Type-check Vitalis source without executing.
@@ -121,26 +143,28 @@ pub unsafe extern "C" fn vitalis_run_file(path: *const c_char, error_out: *mut *
 /// `source` must be a valid null-terminated C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slang_check(source: *const c_char) -> *mut c_char {
-    let source = match unsafe { CStr::from_ptr(source) }.to_str() {
-        Ok(s) => s,
-        Err(e) => return alloc_cstring(&format!("[\"invalid UTF-8: {}\"]", e)),
-    };
+    ffi_catch(std::ptr::null_mut(), || {
+        let source = match unsafe { cstr_to_str(source) } {
+            Ok(s) => s,
+            Err(e) => return alloc_cstring(&format!("[\"invalid source: {}\"]", e)),
+        };
 
-    let (program, parse_errors) = crate::parser::parse(source);
-    let mut errors: Vec<String> = parse_errors.iter().map(|e| format!("parse: {}", e)).collect();
+        let (program, parse_errors) = crate::parser::parse(source);
+        let mut errors: Vec<String> = parse_errors.iter().map(|e| format!("parse: {}", e)).collect();
 
-    let type_errors = crate::types::TypeChecker::new().check(&program);
-    errors.extend(type_errors.iter().map(|e| format!("type: {:?}", e)));
+        let type_errors = crate::types::TypeChecker::new().check(&program);
+        errors.extend(type_errors.iter().map(|e| format!("type: {:?}", e)));
 
-    let json = format!(
-        "[{}]",
-        errors
-            .iter()
-            .map(|e| format!("\"{}\"", json_escape(e)))
-            .collect::<Vec<_>>()
-            .join(",")
-    );
-    alloc_cstring(&json)
+        let json = format!(
+            "[{}]",
+            errors
+                .iter()
+                .map(|e| format!("\"{}\"", json_escape(e)))
+                .collect::<Vec<_>>()
+                .join(",")
+        );
+        alloc_cstring(&json)
+    })
 }
 
 /// Parse Vitalis source and return the AST as a debug string.
@@ -150,13 +174,15 @@ pub unsafe extern "C" fn slang_check(source: *const c_char) -> *mut c_char {
 /// `source` must be a valid null-terminated C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slang_parse_ast(source: *const c_char) -> *mut c_char {
-    let source = match unsafe { CStr::from_ptr(source) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return alloc_cstring("ERROR: invalid UTF-8"),
-    };
+    ffi_catch(std::ptr::null_mut(), || {
+        let source = match unsafe { cstr_to_str(source) } {
+            Ok(s) => s,
+            Err(e) => return alloc_cstring(&format!("ERROR: {}", e)),
+        };
 
-    let (program, _errors) = crate::parser::parse(source);
-    alloc_cstring(&format!("{:#?}", program))
+        let (program, _errors) = crate::parser::parse(source);
+        alloc_cstring(&format!("{:#?}", program))
+    })
 }
 
 /// Lex Vitalis source and return tokens as a JSON array of [kind, text] pairs.
@@ -166,25 +192,27 @@ pub unsafe extern "C" fn slang_parse_ast(source: *const c_char) -> *mut c_char {
 /// `source` must be a valid null-terminated C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slang_lex(source: *const c_char) -> *mut c_char {
-    let source = match unsafe { CStr::from_ptr(source) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return alloc_cstring("[]"),
-    };
+    ffi_catch(std::ptr::null_mut(), || {
+        let source = match unsafe { cstr_to_str(source) } {
+            Ok(s) => s,
+            Err(_) => return alloc_cstring("[]"),
+        };
 
-    let (tokens, _errors) = crate::lexer::lex(source);
-    let json = format!(
-        "[{}]",
-        tokens
-            .iter()
-            .map(|t| {
-                let text = &source[t.span.clone()];
-                let kind = json_escape(&format!("{:?}", t.token));
-                format!("[\"{}\",\"{}\"]", kind, json_escape(text))
-            })
-            .collect::<Vec<_>>()
-            .join(",")
-    );
-    alloc_cstring(&json)
+        let (tokens, _errors) = crate::lexer::lex(source);
+        let json = format!(
+            "[{}]",
+            tokens
+                .iter()
+                .map(|t| {
+                    let text = &source[t.span.clone()];
+                    let kind = json_escape(&format!("{:?}", t.token));
+                    format!("[\"{}\",\"{}\"]", kind, json_escape(text))
+                })
+                .collect::<Vec<_>>()
+                .join(",")
+        );
+        alloc_cstring(&json)
+    })
 }
 
 /// Lower Vitalis source to IR and return the dump as a string.
@@ -194,29 +222,31 @@ pub unsafe extern "C" fn slang_lex(source: *const c_char) -> *mut c_char {
 /// `source` must be a valid null-terminated C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slang_dump_ir(source: *const c_char) -> *mut c_char {
-    let source = match unsafe { CStr::from_ptr(source) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return alloc_cstring("ERROR: invalid UTF-8"),
-    };
+    ffi_catch(std::ptr::null_mut(), || {
+        let source = match unsafe { cstr_to_str(source) } {
+            Ok(s) => s,
+            Err(e) => return alloc_cstring(&format!("ERROR: {}", e)),
+        };
 
-    let (program, parse_errors) = crate::parser::parse(source);
-    if !parse_errors.is_empty() {
-        return alloc_cstring(&format!(
-            "ERROR: parse errors:\n{}",
-            parse_errors.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n")
-        ));
-    }
+        let (program, parse_errors) = crate::parser::parse(source);
+        if !parse_errors.is_empty() {
+            return alloc_cstring(&format!(
+                "ERROR: parse errors:\n{}",
+                parse_errors.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n")
+            ));
+        }
 
-    let _type_errors = crate::types::TypeChecker::new().check(&program);
-    let ir_module = crate::ir::IrBuilder::new().build(&program);
-    alloc_cstring(&format!("{:#?}", ir_module))
+        let _type_errors = crate::types::TypeChecker::new().check(&program);
+        let ir_module = crate::ir::IrBuilder::new().build(&program);
+        alloc_cstring(&format!("{:#?}", ir_module))
+    })
 }
 
 /// Return the Vitalis compiler version.
 /// Caller must free the returned string with `slang_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn slang_version() -> *mut c_char {
-    alloc_cstring(env!("CARGO_PKG_VERSION"))
+    ffi_catch(std::ptr::null_mut(), || alloc_cstring(env!("CARGO_PKG_VERSION")))
 }
 
 /// Free a string allocated by the Vitalis library.
@@ -225,9 +255,11 @@ pub extern "C" fn slang_version() -> *mut c_char {
 /// `ptr` must have been returned by one of the `slang_*` functions.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slang_free_string(ptr: *mut c_char) {
-    if !ptr.is_null() {
-        let _ = unsafe { CString::from_raw(ptr) };
-    }
+    let _ = ffi_catch((), || {
+        if !ptr.is_null() {
+            let _ = unsafe { CString::from_raw(ptr) };
+        }
+    });
 }
 
 /// Free an error string allocated by `slang_compile_and_run`.
@@ -236,9 +268,11 @@ pub unsafe extern "C" fn slang_free_string(ptr: *mut c_char) {
 /// `ptr` must have been returned via the `error_out` parameter.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slang_free_error(ptr: *mut c_char) {
-    if !ptr.is_null() {
-        let _ = unsafe { CString::from_raw(ptr) };
-    }
+    let _ = ffi_catch((), || {
+        if !ptr.is_null() {
+            let _ = unsafe { CString::from_raw(ptr) };
+        }
+    });
 }
 
 // ─── Evolution FFI Exports ──────────────────────────────────────────────
@@ -252,11 +286,13 @@ use crate::evolution::with_registry;
 /// `source` must be a valid null-terminated C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slang_evo_load(source: *const c_char) {
-    let source = match unsafe { CStr::from_ptr(source) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return,
-    };
-    with_registry(|reg| reg.load_program(source));
+    let _ = ffi_catch((), || {
+        let source = match unsafe { cstr_to_str(source) } {
+            Ok(s) => s,
+            Err(_) => return,
+        };
+        with_registry(|reg| reg.load_program(source));
+    });
 }
 
 /// Register a function as evolvable with its source code.
@@ -265,15 +301,17 @@ pub unsafe extern "C" fn slang_evo_load(source: *const c_char) {
 /// `name` and `source` must be valid null-terminated C strings.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slang_evo_register(name: *const c_char, source: *const c_char) {
-    let name = match unsafe { CStr::from_ptr(name) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return,
-    };
-    let source = match unsafe { CStr::from_ptr(source) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return,
-    };
-    with_registry(|reg| reg.register(name, source));
+    let _ = ffi_catch((), || {
+        let name = match unsafe { cstr_to_str(name) } {
+            Ok(s) => s,
+            Err(_) => return,
+        };
+        let source = match unsafe { cstr_to_str(source) } {
+            Ok(s) => s,
+            Err(_) => return,
+        };
+        with_registry(|reg| reg.register(name, source));
+    });
 }
 
 /// Submit a new variant (mutation) for an evolvable function.
@@ -283,17 +321,19 @@ pub unsafe extern "C" fn slang_evo_register(name: *const c_char, source: *const 
 /// `name` and `new_source` must be valid null-terminated C strings.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slang_evo_evolve(name: *const c_char, new_source: *const c_char) -> i64 {
-    let name = match unsafe { CStr::from_ptr(name) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return -1,
-    };
-    let new_source = match unsafe { CStr::from_ptr(new_source) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return -1,
-    };
-    with_registry(|reg| match reg.evolve(name, new_source) {
-        Ok((generation, _hash)) => generation as i64,
-        Err(_) => -1,
+    ffi_catch(-1, || {
+        let name = match unsafe { cstr_to_str(name) } {
+            Ok(s) => s,
+            Err(_) => return -1,
+        };
+        let new_source = match unsafe { cstr_to_str(new_source) } {
+            Ok(s) => s,
+            Err(_) => return -1,
+        };
+        with_registry(|reg| match reg.evolve(name, new_source) {
+            Ok((generation, _hash)) => generation as i64,
+            Err(_) => -1,
+        })
     })
 }
 
@@ -303,11 +343,13 @@ pub unsafe extern "C" fn slang_evo_evolve(name: *const c_char, new_source: *cons
 /// `name` must be a valid null-terminated C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slang_evo_set_fitness(name: *const c_char, score: f64) {
-    let name = match unsafe { CStr::from_ptr(name) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return,
-    };
-    with_registry(|reg| reg.set_fitness(name, score));
+    let _ = ffi_catch((), || {
+        let name = match unsafe { cstr_to_str(name) } {
+            Ok(s) => s,
+            Err(_) => return,
+        };
+        with_registry(|reg| reg.set_fitness(name, score));
+    });
 }
 
 /// Get the fitness score for the current variant. Returns NaN if no score set.
@@ -316,11 +358,13 @@ pub unsafe extern "C" fn slang_evo_set_fitness(name: *const c_char, score: f64) 
 /// `name` must be a valid null-terminated C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slang_evo_get_fitness(name: *const c_char) -> f64 {
-    let name = match unsafe { CStr::from_ptr(name) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return f64::NAN,
-    };
-    with_registry(|reg| reg.get_fitness(name).unwrap_or(f64::NAN))
+    ffi_catch(f64::NAN, || {
+        let name = match unsafe { cstr_to_str(name) } {
+            Ok(s) => s,
+            Err(_) => return f64::NAN,
+        };
+        with_registry(|reg| reg.get_fitness(name).unwrap_or(f64::NAN))
+    })
 }
 
 /// Get the generation number for a function. Returns 0 if not found.
@@ -329,28 +373,32 @@ pub unsafe extern "C" fn slang_evo_get_fitness(name: *const c_char) -> f64 {
 /// `name` must be a valid null-terminated C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slang_evo_get_generation(name: *const c_char) -> u64 {
-    let name = match unsafe { CStr::from_ptr(name) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return 0,
-    };
-    with_registry(|reg| reg.get_generation(name))
+    ffi_catch(0, || {
+        let name = match unsafe { cstr_to_str(name) } {
+            Ok(s) => s,
+            Err(_) => return 0,
+        };
+        with_registry(|reg| reg.get_generation(name))
+    })
 }
 
 /// List all evolvable function names as a JSON array.
 /// Caller must free the returned string with `slang_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn slang_evo_list() -> *mut c_char {
-    with_registry(|reg| {
-        let names = reg.list_evolvable();
-        let json = format!(
-            "[{}]",
-            names
-                .iter()
-                .map(|n| format!("\"{}\"" , json_escape(n)))
-                .collect::<Vec<_>>()
-                .join(",")
-        );
-        alloc_cstring(&json)
+    ffi_catch(std::ptr::null_mut(), || {
+        with_registry(|reg| {
+            let names = reg.list_evolvable();
+            let json = format!(
+                "[{}]",
+                names
+                    .iter()
+                    .map(|n| format!("\"{}\"" , json_escape(n)))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
+            alloc_cstring(&json)
+        })
     })
 }
 
@@ -358,9 +406,11 @@ pub extern "C" fn slang_evo_list() -> *mut c_char {
 /// Returns i64::MIN on error.
 #[unsafe(no_mangle)]
 pub extern "C" fn slang_evo_run() -> i64 {
-    with_registry(|reg| match reg.compile_and_run() {
-        Ok(result) => result,
-        Err(_) => i64::MIN,
+    ffi_catch(i64::MIN, || {
+        with_registry(|reg| match reg.compile_and_run() {
+            Ok(result) => result,
+            Err(_) => i64::MIN,
+        })
     })
 }
 
@@ -371,13 +421,15 @@ pub extern "C" fn slang_evo_run() -> i64 {
 /// `name` must be a valid null-terminated C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slang_evo_get_source(name: *const c_char) -> *mut c_char {
-    let name = match unsafe { CStr::from_ptr(name) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return alloc_cstring(""),
-    };
-    with_registry(|reg| {
-        let src = reg.get_source(name).unwrap_or("");
-        alloc_cstring(src)
+    ffi_catch(std::ptr::null_mut(), || {
+        let name = match unsafe { cstr_to_str(name) } {
+            Ok(s) => s,
+            Err(_) => return alloc_cstring(""),
+        };
+        with_registry(|reg| {
+            let src = reg.get_source(name).unwrap_or("");
+            alloc_cstring(src)
+        })
     })
 }
 
@@ -388,13 +440,15 @@ pub unsafe extern "C" fn slang_evo_get_source(name: *const c_char) -> *mut c_cha
 /// `name` must be a valid null-terminated C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slang_evo_rollback(name: *const c_char, generation: u64) -> i64 {
-    let name = match unsafe { CStr::from_ptr(name) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return -1,
-    };
-    with_registry(|reg| match reg.rollback(name, generation) {
-        Ok(_) => 0,
-        Err(_) => -1,
+    ffi_catch(-1, || {
+        let name = match unsafe { cstr_to_str(name) } {
+            Ok(s) => s,
+            Err(_) => return -1,
+        };
+        with_registry(|reg| match reg.rollback(name, generation) {
+            Ok(_) => 0,
+            Err(_) => -1,
+        })
     })
 }
 
@@ -406,8 +460,10 @@ use crate::engine::with_engine;
 /// Returns 1 on success.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_engine_init() -> i32 {
-    with_engine(|_| {}); // Force initialization
-    1
+    ffi_catch(0, || {
+        with_engine(|_| {}); // Force initialization
+        1
+    })
 }
 
 /// Register a function for evolution. The engine validates it first.
@@ -416,18 +472,20 @@ pub extern "C" fn vitalis_engine_init() -> i32 {
 /// `name` and `source` must be valid null-terminated C strings.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vitalis_engine_register(name: *const c_char, source: *const c_char) -> i32 {
-    let name = match unsafe { CStr::from_ptr(name) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return 0,
-    };
-    let source = match unsafe { CStr::from_ptr(source) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return 0,
-    };
-    with_engine(|eng| {
-        eng.register(name, source);
-    });
-    1
+    ffi_catch(0, || {
+        let name = match unsafe { cstr_to_str(name) } {
+            Ok(s) => s,
+            Err(_) => return 0,
+        };
+        let source = match unsafe { cstr_to_str(source) } {
+            Ok(s) => s,
+            Err(_) => return 0,
+        };
+        with_engine(|eng| {
+            eng.register(name, source);
+        });
+        1
+    })
 }
 
 /// Evolve a function with a new variant. Returns JSON result.
@@ -437,17 +495,19 @@ pub unsafe extern "C" fn vitalis_engine_register(name: *const c_char, source: *c
 /// `name` and `new_source` must be valid null-terminated C strings.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vitalis_engine_evolve(name: *const c_char, new_source: *const c_char) -> *mut c_char {
-    let name = match unsafe { CStr::from_ptr(name) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return alloc_cstring("{\"success\":false,\"error\":\"invalid UTF-8\"}"),
-    };
-    let new_source = match unsafe { CStr::from_ptr(new_source) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return alloc_cstring("{\"success\":false,\"error\":\"invalid UTF-8\"}"),
-    };
-    with_engine(|eng| {
-        let attempt = eng.evolve(name, new_source);
-        alloc_cstring(&attempt.to_json())
+    ffi_catch(std::ptr::null_mut(), || {
+        let name = match unsafe { cstr_to_str(name) } {
+            Ok(s) => s,
+            Err(e) => return alloc_cstring(&format!("{{\"success\":false,\"error\":\"{}\"}}", e)),
+        };
+        let new_source = match unsafe { cstr_to_str(new_source) } {
+            Ok(s) => s,
+            Err(e) => return alloc_cstring(&format!("{{\"success\":false,\"error\":\"{}\"}}", e)),
+        };
+        with_engine(|eng| {
+            let attempt = eng.evolve(name, new_source);
+            alloc_cstring(&attempt.to_json())
+        })
     })
 }
 
@@ -458,13 +518,15 @@ pub unsafe extern "C" fn vitalis_engine_evolve(name: *const c_char, new_source: 
 /// `source` must be a valid null-terminated C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vitalis_engine_validate(source: *const c_char) -> *mut c_char {
-    let source = match unsafe { CStr::from_ptr(source) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return alloc_cstring("{\"valid\":false}"),
-    };
-    with_engine(|eng| {
-        let result = eng.validate(source);
-        alloc_cstring(&result.to_json())
+    ffi_catch(std::ptr::null_mut(), || {
+        let source = match unsafe { cstr_to_str(source) } {
+            Ok(s) => s,
+            Err(_) => return alloc_cstring("{\"valid\":false}"),
+        };
+        with_engine(|eng| {
+            let result = eng.validate(source);
+            alloc_cstring(&result.to_json())
+        })
     })
 }
 
@@ -472,9 +534,11 @@ pub unsafe extern "C" fn vitalis_engine_validate(source: *const c_char) -> *mut 
 /// Caller must free with `slang_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_engine_cycle() -> *mut c_char {
-    with_engine(|eng| {
-        let result = eng.run_cycle();
-        alloc_cstring(&result.to_json())
+    ffi_catch(std::ptr::null_mut(), || {
+        with_engine(|eng| {
+            let result = eng.run_cycle();
+            alloc_cstring(&result.to_json())
+        })
     })
 }
 
@@ -482,8 +546,10 @@ pub extern "C" fn vitalis_engine_cycle() -> *mut c_char {
 /// Caller must free with `slang_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_engine_stats() -> *mut c_char {
-    with_engine(|eng| {
-        alloc_cstring(&eng.stats_json())
+    ffi_catch(std::ptr::null_mut(), || {
+        with_engine(|eng| {
+            alloc_cstring(&eng.stats_json())
+        })
     })
 }
 
@@ -491,8 +557,10 @@ pub extern "C" fn vitalis_engine_stats() -> *mut c_char {
 /// Caller must free with `slang_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_engine_landscape() -> *mut c_char {
-    with_engine(|eng| {
-        alloc_cstring(&eng.get_landscape())
+    ffi_catch(std::ptr::null_mut(), || {
+        with_engine(|eng| {
+            alloc_cstring(&eng.get_landscape())
+        })
     })
 }
 
@@ -500,9 +568,11 @@ pub extern "C" fn vitalis_engine_landscape() -> *mut c_char {
 /// Caller must free with `slang_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_engine_population_summary() -> *mut c_char {
-    with_registry(|reg| {
-        let summary = reg.population_summary();
-        alloc_cstring(&summary.to_json())
+    ffi_catch(std::ptr::null_mut(), || {
+        with_registry(|reg| {
+            let summary = reg.population_summary();
+            alloc_cstring(&summary.to_json())
+        })
     })
 }
 
@@ -511,8 +581,10 @@ pub extern "C" fn vitalis_engine_population_summary() -> *mut c_char {
 /// Caller must free with `slang_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_engine_diagnostics() -> *mut c_char {
-    crate::engine::with_engine(|eng| {
-        alloc_cstring(&eng.diagnostics_json())
+    ffi_catch(std::ptr::null_mut(), || {
+        crate::engine::with_engine(|eng| {
+            alloc_cstring(&eng.diagnostics_json())
+        })
     })
 }
 
@@ -521,12 +593,12 @@ pub extern "C" fn vitalis_engine_diagnostics() -> *mut c_char {
 /// Caller must free with `slang_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_engine_error_log(limit: u64) -> *mut c_char {
-    crate::engine::with_engine(|eng| {
-        alloc_cstring(&eng.error_log_json(limit as usize))
+    ffi_catch(std::ptr::null_mut(), || {
+        crate::engine::with_engine(|eng| {
+            alloc_cstring(&eng.error_log_json(limit as usize))
+        })
     })
 }
-
-// ─── Tests ──────────────────────────────────────────────────────────────
 
 // ─── Memory FFI Exports ─────────────────────────────────────────────────
 
@@ -544,40 +616,36 @@ pub unsafe extern "C" fn vitalis_memory_store(
     kind: u32, content: *const c_char, tags_json: *const c_char,
     importance: f64, context: *const c_char, cycle: u64,
 ) -> u64 {
-    let content = match unsafe { CStr::from_ptr(content) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return 0,
-    };
-    let tags_str = match unsafe { CStr::from_ptr(tags_json) }.to_str() {
-        Ok(s) => s,
-        Err(_) => "[]",
-    };
-    let context = match unsafe { CStr::from_ptr(context) }.to_str() {
-        Ok(s) => s,
-        Err(_) => "",
-    };
+    ffi_catch(0, || {
+        let content = match unsafe { cstr_to_str(content) } {
+            Ok(s) => s,
+            Err(_) => return 0,
+        };
+        let tags_str = unsafe { cstr_to_str(tags_json) }.unwrap_or("[]");
+        let context = unsafe { cstr_to_str(context) }.unwrap_or("");
 
-    let engram_kind = match kind {
-        0 => EngramKind::Episodic,
-        1 => EngramKind::Semantic,
-        2 => EngramKind::Procedural,
-        3 => EngramKind::Working,
-        4 => EngramKind::Emotional,
-        _ => EngramKind::Episodic,
-    };
+        let engram_kind = match kind {
+            0 => EngramKind::Episodic,
+            1 => EngramKind::Semantic,
+            2 => EngramKind::Procedural,
+            3 => EngramKind::Working,
+            4 => EngramKind::Emotional,
+            _ => EngramKind::Episodic,
+        };
 
-    // Parse simple JSON tag array
-    let tags: Vec<String> = tags_str
-        .trim_start_matches('[')
-        .trim_end_matches(']')
-        .split(',')
-        .map(|s| s.trim().trim_matches('"').to_string())
-        .filter(|s| !s.is_empty())
-        .collect();
-    let tag_refs: Vec<&str> = tags.iter().map(|s| s.as_str()).collect();
+        // Parse simple JSON tag array
+        let tags: Vec<String> = tags_str
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .split(',')
+            .map(|s| s.trim().trim_matches('"').to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+        let tag_refs: Vec<&str> = tags.iter().map(|s| s.as_str()).collect();
 
-    with_memory(|m| {
-        m.store(engram_kind, content, &tag_refs, importance, context, cycle)
+        with_memory(|m| {
+            m.store(engram_kind, content, &tag_refs, importance, context, cycle)
+        })
     })
 }
 
@@ -588,46 +656,50 @@ pub unsafe extern "C" fn vitalis_memory_store(
 /// `tag` must be a valid null-terminated C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vitalis_memory_recall(tag: *const c_char, cycle: u64) -> *mut c_char {
-    let tag = match unsafe { CStr::from_ptr(tag) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return alloc_cstring("[]"),
-    };
+    ffi_catch(std::ptr::null_mut(), || {
+        let tag = match unsafe { cstr_to_str(tag) } {
+            Ok(s) => s,
+            Err(_) => return alloc_cstring("[]"),
+        };
 
-    with_memory(|m| {
-        let recalled = m.recall_by_tag(tag, cycle);
-        let entries: Vec<String> = recalled.iter().map(|e| {
-            format!(
-                "{{\"id\":{},\"kind\":\"{}\",\"content\":\"{}\",\"importance\":{:.3},\"strength\":{:.3}}}",
-                e.id,
-                json_escape(e.kind.name()),
-                json_escape(&e.content),
-                e.importance,
-                e.strength,
-            )
-        }).collect();
-        alloc_cstring(&format!("[{}]", entries.join(",")))
+        with_memory(|m| {
+            let recalled = m.recall_by_tag(tag, cycle);
+            let entries: Vec<String> = recalled.iter().map(|e| {
+                format!(
+                    "{{\"id\":{},\"kind\":\"{}\",\"content\":\"{}\",\"importance\":{:.3},\"strength\":{:.3}}}",
+                    e.id,
+                    json_escape(e.kind.name()),
+                    json_escape(&e.content),
+                    e.importance,
+                    e.strength,
+                )
+            }).collect();
+            alloc_cstring(&format!("[{}]", entries.join(",")))
+        })
     })
 }
 
 /// Forget a specific memory by ID. Returns 1 on success, 0 on failure.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_memory_forget(id: u64) -> i32 {
-    with_memory(|m| if m.forget(id) { 1 } else { 0 })
+    ffi_catch(0, || with_memory(|m| if m.forget(id) { 1 } else { 0 }))
 }
 
 /// Apply decay to all memories.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_memory_decay(cycle: u64) {
-    with_memory(|m| m.decay(cycle));
+    let _ = ffi_catch((), || with_memory(|m| m.decay(cycle)));
 }
 
 /// Consolidate memories. Returns JSON result.
 /// Caller must free with `slang_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_memory_consolidate(cycle: u64) -> *mut c_char {
-    with_memory(|m| {
-        let result = m.consolidate(cycle);
-        alloc_cstring(&result.to_json())
+    ffi_catch(std::ptr::null_mut(), || {
+        with_memory(|m| {
+            let result = m.consolidate(cycle);
+            alloc_cstring(&result.to_json())
+        })
     })
 }
 
@@ -635,15 +707,17 @@ pub extern "C" fn vitalis_memory_consolidate(cycle: u64) -> *mut c_char {
 /// Caller must free with `slang_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_memory_stats() -> *mut c_char {
-    with_memory(|m| {
-        alloc_cstring(&m.stats_json())
+    ffi_catch(std::ptr::null_mut(), || {
+        with_memory(|m| {
+            alloc_cstring(&m.stats_json())
+        })
     })
 }
 
 /// Get total active engram count.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_memory_count() -> u64 {
-    with_memory(|m| m.count() as u64)
+    ffi_catch(0, || with_memory(|m| m.count() as u64))
 }
 
 // ─── Meta-Evolution FFI Exports ─────────────────────────────────────────
@@ -654,10 +728,12 @@ use crate::meta_evolution::with_meta;
 /// Caller must free with `slang_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_meta_select_strategy() -> *mut c_char {
-    with_meta(|m| {
-        let strategy = m.select_strategy();
-        let name = strategy.map(|s| s.name.as_str()).unwrap_or("balanced");
-        alloc_cstring(name)
+    ffi_catch(std::ptr::null_mut(), || {
+        with_meta(|m| {
+            let strategy = m.select_strategy();
+            let name = strategy.map(|s| s.name.as_str()).unwrap_or("balanced");
+            alloc_cstring(name)
+        })
     })
 }
 
@@ -670,16 +746,18 @@ pub unsafe extern "C" fn vitalis_meta_record_result(
     strategy_name: *const c_char, function_name: *const c_char,
     fitness_before: f64, fitness_after: f64, success: i32, cycle: u64,
 ) {
-    let strategy = match unsafe { CStr::from_ptr(strategy_name) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return,
-    };
-    let func = match unsafe { CStr::from_ptr(function_name) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return,
-    };
-    with_meta(|m| {
-        m.record_result(strategy, func, fitness_before, fitness_after, success != 0, cycle);
+    let _ = ffi_catch((), || {
+        let strategy = match unsafe { cstr_to_str(strategy_name) } {
+            Ok(s) => s,
+            Err(_) => return,
+        };
+        let func = match unsafe { cstr_to_str(function_name) } {
+            Ok(s) => s,
+            Err(_) => return,
+        };
+        with_meta(|m| {
+            m.record_result(strategy, func, fitness_before, fitness_after, success != 0, cycle);
+        });
     });
 }
 
@@ -687,9 +765,11 @@ pub unsafe extern "C" fn vitalis_meta_record_result(
 /// Caller must free with `slang_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_meta_evolve() -> *mut c_char {
-    with_meta(|m| {
-        let result = m.meta_evolve();
-        alloc_cstring(&result.to_json())
+    ffi_catch(std::ptr::null_mut(), || {
+        with_meta(|m| {
+            let result = m.meta_evolve();
+            alloc_cstring(&result.to_json())
+        })
     })
 }
 
@@ -697,8 +777,10 @@ pub extern "C" fn vitalis_meta_evolve() -> *mut c_char {
 /// Caller must free with `slang_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_meta_landscape() -> *mut c_char {
-    with_meta(|m| {
-        alloc_cstring(&m.landscape_json())
+    ffi_catch(std::ptr::null_mut(), || {
+        with_meta(|m| {
+            alloc_cstring(&m.landscape_json())
+        })
     })
 }
 
@@ -706,8 +788,10 @@ pub extern "C" fn vitalis_meta_landscape() -> *mut c_char {
 /// Caller must free with `slang_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_meta_stats() -> *mut c_char {
-    with_meta(|m| {
-        alloc_cstring(&m.stats_json())
+    ffi_catch(std::ptr::null_mut(), || {
+        with_meta(|m| {
+            alloc_cstring(&m.stats_json())
+        })
     })
 }
 
@@ -715,36 +799,38 @@ pub extern "C" fn vitalis_meta_stats() -> *mut c_char {
 /// Caller must free with `slang_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_meta_active_params() -> *mut c_char {
-    with_meta(|m| {
-        let params = m.active_params();
-        let json = format!(
-            concat!(
-                "{{",
-                "\"mutation_rate\":{:.3},",
-                "\"explore_rate\":{:.3},",
-                "\"risk_level\":{:.3},",
-                "\"candidate_count\":{},",
-                "\"fitness_threshold\":{:.3},",
-                "\"use_crossover\":{},",
-                "\"use_elitism\":{}",
-                "}}"
-            ),
-            params.mutation_rate,
-            params.explore_rate,
-            params.risk_level,
-            params.candidate_count,
-            params.fitness_threshold,
-            params.use_crossover,
-            params.use_elitism,
-        );
-        alloc_cstring(&json)
+    ffi_catch(std::ptr::null_mut(), || {
+        with_meta(|m| {
+            let params = m.active_params();
+            let json = format!(
+                concat!(
+                    "{{",
+                    "\"mutation_rate\":{:.3},",
+                    "\"explore_rate\":{:.3},",
+                    "\"risk_level\":{:.3},",
+                    "\"candidate_count\":{},",
+                    "\"fitness_threshold\":{:.3},",
+                    "\"use_crossover\":{},",
+                    "\"use_elitism\":{}",
+                    "}}"
+                ),
+                params.mutation_rate,
+                params.explore_rate,
+                params.risk_level,
+                params.candidate_count,
+                params.fitness_threshold,
+                params.use_crossover,
+                params.use_elitism,
+            );
+            alloc_cstring(&json)
+        })
     })
 }
 
 /// Get the number of strategies.
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_meta_strategy_count() -> u64 {
-    with_meta(|m| m.strategy_count() as u64)
+    ffi_catch(0, || with_meta(|m| m.strategy_count() as u64))
 }
 
 // ─── Tests ──────────────────────────────────────────────────────────────
@@ -988,5 +1074,28 @@ mod tests {
         let s = unsafe { CStr::from_ptr(result) }.to_str().unwrap();
         assert!(!s.is_empty());
         unsafe { slang_free_string(result) };
+    }
+
+    #[test]
+    fn test_ffi_null_pointer_guards() {
+        let mut error: *mut c_char = std::ptr::null_mut();
+        let r1 = unsafe { slang_compile_and_run(std::ptr::null(), &mut error) };
+        assert_eq!(r1, i64::MIN);
+        assert!(!error.is_null());
+        unsafe { slang_free_error(error) };
+
+        let mut error2: *mut c_char = std::ptr::null_mut();
+        let r2 = unsafe { vitalis_run_file(std::ptr::null(), &mut error2) };
+        assert_eq!(r2, i64::MIN);
+        assert!(!error2.is_null());
+        unsafe { slang_free_error(error2) };
+
+        let chk = unsafe { slang_check(std::ptr::null()) };
+        assert!(!chk.is_null());
+        unsafe { slang_free_string(chk) };
+
+        assert_eq!(unsafe { slang_evo_evolve(std::ptr::null(), std::ptr::null()) }, -1);
+        assert_eq!(unsafe { vitalis_engine_register(std::ptr::null(), std::ptr::null()) }, 0);
+        assert_eq!(unsafe { vitalis_memory_store(0, std::ptr::null(), std::ptr::null(), 1.0, std::ptr::null(), 0) }, 0);
     }
 }

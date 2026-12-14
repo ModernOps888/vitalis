@@ -2,7 +2,7 @@
 
 <!-- ═══════════════════════════════════════════════════════════ -->
 <!--                     VITALIS HEADER                         -->
-<!-- README last synced: 2026-04-14 (v1333 local codebase)      -->
+<!-- README last synced: 2026-12-14 (v1333.1.0)                 -->
 <!-- ═══════════════════════════════════════════════════════════ -->
 
 # 🧬 Vitalis
@@ -10,10 +10,10 @@
 ### The Self-Evolving Programming Language
 
 [![Rust](https://img.shields.io/badge/Rust-Edition_2024-b7410e?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![Tests](https://img.shields.io/badge/Tests-7%2C500_Passing-00c853?style=for-the-badge&logo=checkmarx&logoColor=white)](#-test-suite)
+[![Tests](https://img.shields.io/badge/Tests-7%2C424_Passing-00c853?style=for-the-badge&logo=checkmarx&logoColor=white)](#-test-suite)
 [![LOC](https://img.shields.io/badge/LOC-189%2C000+-blue?style=for-the-badge&logo=slickpic&logoColor=white)](#-architecture)
 [![License](https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-yellow?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](LICENSE-MIT)
-[![Modules](https://img.shields.io/badge/Modules-455-purple?style=for-the-badge&logo=v&logoColor=white)](#-architecture)
+[![Modules](https://img.shields.io/badge/Modules-450_Lib_/_455_Files-purple?style=for-the-badge&logo=v&logoColor=white)](#-architecture)
 
 **A compiled language purpose-built for autonomous AI code evolution.**<br>
 Vitalis compiles to native machine code via Cranelift JIT and AOT, with first-class support for<br>
@@ -41,8 +41,8 @@ self-modifying programs, genetic code evolution, and real-time fitness tracking.
 <tr>
 <td width="20%" align="center">
 
-**455**<br>
-<sub>Source modules</sub>
+**450**<br>
+<sub>Library modules (455 files)</sub>
 
 </td>
 <td width="20%" align="center">
@@ -53,7 +53,7 @@ self-modifying programs, genetic code evolution, and real-time fitness tracking.
 </td>
 <td width="20%" align="center">
 
-**7,500**<br>
+**7,424**<br>
 <sub>Tests passing</sub>
 
 </td>
@@ -154,7 +154,7 @@ flowchart TB
 
 <br>
 
-### Module Map — 455 Modules
+### Module Map - 450 Library Modules (455 Source Files)
 
 Every source file has a single responsibility. The codebase is organized into **twelve layers** spanning compiler infrastructure, AI/ML, neuromorphic computing, and systems programming:
 
@@ -357,7 +357,7 @@ Every source file has a single responsibility. The codebase is organized into **
 </table>
 
 <table>
-<tr><td colspan="4" align="center"><h4>📊 Domain Libraries — 24 modules</h4></td></tr>
+<tr><td colspan="4" align="center"><h4>📊 Domain Libraries - 24 modules</h4></td></tr>
 <tr>
 <td><code>quantum.rs</code><br><sub>Quantum circuits</sub></td>
 <td><code>quantum_algorithms.rs</code><br><sub>Grover, Shor, VQE</sub></td>
@@ -417,7 +417,7 @@ cd vitalis
 # Build compiler + DLL
 cargo build
 
-# Run all 2,627 tests
+# Run all 7,424 unit tests
 cargo test
 
 # Compile and run a .sl file
@@ -439,7 +439,7 @@ cargo run -- bootstrap examples/hello.sl
 ### Hello World
 
 ```rust
-// hello.sl — Your first Vitalis program
+// hello.sl - Your first Vitalis program
 fn main() -> i64 {
     println("Hello from Vitalis!");
     
@@ -473,14 +473,14 @@ Hello from Vitalis!
 
 ```rust
 let x: i64 = 10;         // immutable binding
-let mut count: i64 = 0;  // mutable — can reassign
+let mut count: i64 = 0;  // mutable - can reassign
 count = count + 1;
 ```
 
 ### Control Flow
 
 ```rust
-// If / else (expression — returns a value)
+// If / else (expression - returns a value)
 let val: i64 = if x > 0 { x } else { -x };
 
 // While loop
@@ -562,7 +562,7 @@ fn main() -> i64 {
 ### Error Handling
 
 ```rust
-// Try / Catch — expressions that return values
+// Try / Catch - expressions that return values
 let result: i64 = try {
     let data: i64 = risky_operation();
     data * 2
@@ -587,7 +587,7 @@ async fn fetch_data() -> i64 {
 ### Collections
 
 ```rust
-// Arrays — heap-allocated, variable length
+// Arrays - heap-allocated, variable length
 let arr: [i64] = [1, 2, 3];
 let pushed = arr.push(4);        // → [1, 2, 3, 4]
 let found: i64 = arr.find(2);    // → 1 (index)
@@ -608,13 +608,13 @@ let rest = array_drop(nums, 5);
 let deduped = array_unique(nums);
 let counted = array_count(nums, 42);
 
-// Maps — key-value store
+// Maps - key-value store
 let m: i64 = map_new();
 map_set(m, "name", 42);
 let val: i64 = map_get(m, "name");
 let exists: bool = map_has(m, "name");
 
-// Sets — unique element collection
+// Sets - unique element collection
 let s: i64 = set_new();
 set_add(s, 10);
 set_add(s, 20);
@@ -624,7 +624,7 @@ let union: i64 = set_union(s1, s2);
 let inter: i64 = set_intersect(s1, s2);
 let diff: i64 = set_diff(s1, s2);
 
-// Tuples — fixed-size immutable groups
+// Tuples - fixed-size immutable groups
 let t = tuple_new3(10, 20, 30);
 let first: i64 = tuple_get(t, 0);    // → 10
 let size: i64 = tuple_len(t);        // → 3
@@ -798,7 +798,7 @@ mindmap
 ### 5,557 Public Functions (2,772 FFI Exports)
 
 <details>
-<summary><b>🔢 Mathematics — 60+ functions</b></summary>
+<summary><b>🔢 Mathematics - 60+ functions</b></summary>
 
 | Function | Description |
 |----------|-------------|
@@ -818,7 +818,7 @@ mindmap
 </details>
 
 <details>
-<summary><b>📝 Strings — 20+ functions</b></summary>
+<summary><b>📝 Strings - 20+ functions</b></summary>
 
 | Function | Description |
 |----------|-------------|
@@ -833,7 +833,7 @@ mindmap
 </details>
 
 <details>
-<summary><b>📦 Collections — 40+ functions</b></summary>
+<summary><b>📦 Collections - 40+ functions</b></summary>
 
 | Category | Functions |
 |----------|-----------|
@@ -846,7 +846,7 @@ mindmap
 </details>
 
 <details>
-<summary><b>🔍 Regex — 8 functions</b></summary>
+<summary><b>🔍 Regex - 8 functions</b></summary>
 
 | Function | Description |
 |----------|-------------|
@@ -860,7 +860,7 @@ mindmap
 </details>
 
 <details>
-<summary><b>📁 File I/O — 6 functions</b></summary>
+<summary><b>📁 File I/O - 6 functions</b></summary>
 
 | Function | Description |
 |----------|-------------|
@@ -874,7 +874,7 @@ mindmap
 </details>
 
 <details>
-<summary><b>🌐 Networking — 6 functions</b></summary>
+<summary><b>🌐 Networking - 6 functions</b></summary>
 
 | Function | Description |
 |----------|-------------|
@@ -888,7 +888,7 @@ mindmap
 </details>
 
 <details>
-<summary><b>⚠️ Error Handling — 4 functions</b></summary>
+<summary><b>⚠️ Error Handling - 4 functions</b></summary>
 
 | Function | Description |
 |----------|-------------|
@@ -900,7 +900,7 @@ mindmap
 </details>
 
 <details>
-<summary><b>🔧 System — 10+ functions</b></summary>
+<summary><b>🔧 System - 10+ functions</b></summary>
 
 | Function | Description |
 |----------|-------------|
@@ -997,11 +997,11 @@ flowchart TB
 
 ## 🧪 Test Suite
 
-7,500 tests across every compiler stage and all subsystems:
+7,424 unit tests across every compiler stage and subsystem (v1333.1.0):
 
 ```
 $ cargo test
-test result: ok. 7500 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+test result: ok. 7424 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 ```
 
 | Category | Count | Coverage |
@@ -1098,7 +1098,7 @@ test result: ok. 7500 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 ```
 vitalis/
 ├── src/
-│   ├── lexer.rs              # Logos tokenizer — 80 token variants
+│   ├── lexer.rs              # Logos tokenizer - 80 token variants
 │   ├── parser.rs             # Recursive-descent + Pratt parser
 │   ├── ast.rs                # 30+ Expr, 10 Stmt, 12 TopLevel variants
 │   ├── types.rs              # Two-pass type checker with scope chains
@@ -1112,7 +1112,7 @@ vitalis/
 │   │
 │   ├── evolution.rs          # @evolvable function registry + tracking
 │   ├── evolution_advanced.rs # Multi-strategy evolution
-│   ├── meta_evolution.rs     # Meta-evolution — strategies evolving themselves
+│   ├── meta_evolution.rs     # Meta-evolution - strategies evolving themselves
 │   │
 │   ├── hotpath.rs            # Native Rust hot-path operations (2,106 LOC)
 │   ├── simd_ops.rs           # SIMD vectorized operations (F64x4)
@@ -1143,99 +1143,99 @@ vitalis/
 │   ├── security.rs           # Sanitization, capability checks
 │   ├── science.rs            # Physics simulations
 │   │
-│   ├── async_runtime.rs      # Async/await runtime — executor, channels, futures
-│   ├── generics.rs           # Generics — type params, monomorphization, bounds
-│   ├── package_manager.rs    # Package manager — SemVer, registry, resolution
-│   ├── lsp.rs                # LSP server — diagnostics, completion, hover, symbols
-│   ├── wasm_target.rs        # WASM target — module builder, LEB128, sections
-│   ├── gpu_compute.rs        # GPU compute — buffers, kernels, pipelines, shaders
+│   ├── async_runtime.rs      # Async/await runtime - executor, channels, futures
+│   ├── generics.rs           # Generics - type params, monomorphization, bounds
+│   ├── package_manager.rs    # Package manager - SemVer, registry, resolution
+│   ├── lsp.rs                # LSP server - diagnostics, completion, hover, symbols
+│   ├── wasm_target.rs        # WASM target - module builder, LEB128, sections
+│   ├── gpu_compute.rs        # GPU compute - buffers, kernels, pipelines, shaders
 │   │
-│   ├── ownership.rs          # Borrow checker — ownership, move, drop analysis
-│   ├── trait_dispatch.rs     # Trait dispatch — vtables, method resolution
-│   ├── incremental.rs        # Incremental compilation — hash caching, dep graph
-│   ├── dap.rs                # Debug Adapter Protocol — breakpoints, stack, stepping
-│   ├── repl.rs               # Interactive REPL — eval, commands, history
+│   ├── ownership.rs          # Borrow checker - ownership, move, drop analysis
+│   ├── trait_dispatch.rs     # Trait dispatch - vtables, method resolution
+│   ├── incremental.rs        # Incremental compilation - hash caching, dep graph
+│   ├── dap.rs                # Debug Adapter Protocol - breakpoints, stack, stepping
+│   ├── repl.rs               # Interactive REPL - eval, commands, history
 │   │
-│   ├── lifetimes.rs          # Lifetime annotations — region analysis, borrow scopes
-│   ├── effects.rs            # Effect system — capability types, algebraic effects
-│   ├── hot_reload.rs         # Hot reload — file watching, incremental recompilation
-│   ├── bootstrap.rs          # Self-hosted bootstrap — Stage 0/1/2 pipeline
-│   ├── aot.rs                # AOT compilation — native ahead-of-time code generation
-│   ├── cross_compile.rs      # Cross-compilation — x86-64, AArch64, RISC-V targets
-│   ├── nll.rs                # Non-lexical lifetimes — CFG, liveness, NLL borrow regions
-│   ├── effect_handlers.rs    # Algebraic effect handlers — resume/abort continuations
-│   ├── pattern_exhaustiveness.rs  # Pattern exhaustiveness — usefulness, redundancy, or-patterns
+│   ├── lifetimes.rs          # Lifetime annotations - region analysis, borrow scopes
+│   ├── effects.rs            # Effect system - capability types, algebraic effects
+│   ├── hot_reload.rs         # Hot reload - file watching, incremental recompilation
+│   ├── bootstrap.rs          # Self-hosted bootstrap - Stage 0/1/2 pipeline
+│   ├── aot.rs                # AOT compilation - native ahead-of-time code generation
+│   ├── cross_compile.rs      # Cross-compilation - x86-64, AArch64, RISC-V targets
+│   ├── nll.rs                # Non-lexical lifetimes - CFG, liveness, NLL borrow regions
+│   ├── effect_handlers.rs    # Algebraic effect handlers - resume/abort continuations
+│   ├── pattern_exhaustiveness.rs  # Pattern exhaustiveness - usefulness, redundancy, or-patterns
 │   │
-│   ├── formatter.rs          # Code formatter — AST-based pretty-printer with config
-│   ├── linter.rs             # Static linter — 17 rules, unused detection, naming
-│   ├── refinement_types.rs   # Refinement types — constraint solver, subtyping, predicates
+│   ├── formatter.rs          # Code formatter - AST-based pretty-printer with config
+│   ├── linter.rs             # Static linter - 17 rules, unused detection, naming
+│   ├── refinement_types.rs   # Refinement types - constraint solver, subtyping, predicates
 │   │
-│   ├── macro_system.rs       # Macro system — hygienic expansion, derives, token trees
-│   ├── const_eval.rs         # Compile-time eval — const exprs, const fns, static asserts
-│   ├── iterators.rs          # Iterator protocol — lazy adapters, generators, state machines
+│   ├── macro_system.rs       # Macro system - hygienic expansion, derives, token trees
+│   ├── const_eval.rs         # Compile-time eval - const exprs, const fns, static asserts
+│   ├── iterators.rs          # Iterator protocol - lazy adapters, generators, state machines
 │   │
-│   ├── concurrency.rs        # Structured concurrency — Mutex, RwLock, channels, Select, atomics
-│   ├── type_inference.rs     # Type inference — Hindley-Milner, unification, bidirectional
-│   ├── documentation.rs      # Documentation gen — doc comments, API model, Markdown/HTML
+│   ├── concurrency.rs        # Structured concurrency - Mutex, RwLock, channels, Select, atomics
+│   ├── type_inference.rs     # Type inference - Hindley-Milner, unification, bidirectional
+│   ├── documentation.rs      # Documentation gen - doc comments, API model, Markdown/HTML
 │   │
-│   ├── graphics_engine.rs    # Graphics engine — 2D/3D rendering, colors, vectors, matrices, SVG
-│   ├── shader_lang.rs        # Shader languages — GLSL, HLSL, WGSL, MSL, SPIR-V cross-compilation
-│   ├── gui_framework.rs      # GUI framework — QML/XAML/SwiftUI/CSS, widgets, layout, themes
-│   ├── creative_coding.rs    # Creative coding — Processing/p5.js, particles, L-systems, automata
-│   ├── visual_nodes.rs       # Visual nodes — node graphs, evaluation, TouchDesigner/Blueprints
-│   ├── chart_rendering.rs    # Chart rendering — pie, bar, line, scatter, histogram, radar, treemap
+│   ├── graphics_engine.rs    # Graphics engine - 2D/3D rendering, colors, vectors, matrices, SVG
+│   ├── shader_lang.rs        # Shader languages - GLSL, HLSL, WGSL, MSL, SPIR-V cross-compilation
+│   ├── gui_framework.rs      # GUI framework - QML/XAML/SwiftUI/CSS, widgets, layout, themes
+│   ├── creative_coding.rs    # Creative coding - Processing/p5.js, particles, L-systems, automata
+│   ├── visual_nodes.rs       # Visual nodes - node graphs, evaluation, TouchDesigner/Blueprints
+│   ├── chart_rendering.rs    # Chart rendering - pie, bar, line, scatter, histogram, radar, treemap
 │   │
-│   ├── profiler.rs           # Profiler & PGO — call graphs, flame graphs, PGO hints, hot-path detection
-│   ├── memory_pool.rs        # Memory pools — arena, pool, slab, buddy allocators, RC heap, cycle detection
-│   ├── ffi_bindgen.rs        # FFI bindgen — C headers, TypeScript .d.ts, calling conventions, type marshal
-│   ├── type_classes.rs       # Type classes — kinds, HKTs, GADTs, type families, type-level naturals
-│   ├── build_system.rs       # Build system — build graph DAG, SHA-256 cache, work-stealing, critical path
-│   ├── benchmark.rs          # Benchmarks — Welford stats, outlier detection, CI, regression testing
+│   ├── profiler.rs           # Profiler & PGO - call graphs, flame graphs, PGO hints, hot-path detection
+│   ├── memory_pool.rs        # Memory pools - arena, pool, slab, buddy allocators, RC heap, cycle detection
+│   ├── ffi_bindgen.rs        # FFI bindgen - C headers, TypeScript .d.ts, calling conventions, type marshal
+│   ├── type_classes.rs       # Type classes - kinds, HKTs, GADTs, type families, type-level naturals
+│   ├── build_system.rs       # Build system - build graph DAG, SHA-256 cache, work-stealing, critical path
+│   ├── benchmark.rs          # Benchmarks - Welford stats, outlier detection, CI, regression testing
 │   │
-│   ├── regex_engine.rs       # Regex engine — Thompson NFA, Pike VM, O(n·m) guaranteed matching
-│   ├── serialization.rs      # Serialization — JSON, Base64, Hex, MessagePack, Varint, URL encoding
-│   ├── property_testing.rs   # Property testing — QuickCheck-style with shrinking, Xorshift128+ PRNG
-│   ├── data_structures.rs    # Data structures — B-Tree, Skip List, Ring Buffer, Union-Find, LRU Cache
-│   ├── networking.rs         # Networking — URL parser, HTTP/1.1 & /2, WebSocket, DNS, TCP state machine
-│   ├── ecs.rs                # ECS — generational entities, sparse set storage, component queries, systems
+│   ├── regex_engine.rs       # Regex engine - Thompson NFA, Pike VM, O(n·m) guaranteed matching
+│   ├── serialization.rs      # Serialization - JSON, Base64, Hex, MessagePack, Varint, URL encoding
+│   ├── property_testing.rs   # Property testing - QuickCheck-style with shrinking, Xorshift128+ PRNG
+│   ├── data_structures.rs    # Data structures - B-Tree, Skip List, Ring Buffer, Union-Find, LRU Cache
+│   ├── networking.rs         # Networking - URL parser, HTTP/1.1 & /2, WebSocket, DNS, TCP state machine
+│   ├── ecs.rs                # ECS - generational entities, sparse set storage, component queries, systems
 │   │
-│   ├── tensor.rs             # Tensor engine — N-dim tensors, broadcasting, SIMD matmul, memory pools
-│   ├── autograd.rs           # Autograd — reverse-mode AD, tape recording, gradient checkpointing
-│   ├── neural_net.rs         # Neural networks — Linear, Conv2D, LayerNorm, Dropout, Residual, Sequential
-│   ├── transformer.rs        # Transformer — MHA, GQA, RoPE, SwiGLU, KV cache, Flash Attention
-│   ├── tokenizer_engine.rs   # Tokenizer — BPE, WordPiece, Unigram, byte-level fallback
-│   ├── training_engine.rs    # Training — Adam/AdamW/LAMB, LR schedulers, gradient accumulation
-│   ├── inference.rs          # Inference — batched inference, speculative decoding, beam search
-│   ├── model_adaptation.rs   # Adaptation — LoRA, QLoRA, adapter layers, prefix tuning
-│   ├── quantization.rs       # Quantization — INT8/INT4, GPTQ, NF4, mixed-precision graphs
+│   ├── tensor.rs             # Tensor engine - N-dim tensors, broadcasting, SIMD matmul, memory pools
+│   ├── autograd.rs           # Autograd - reverse-mode AD, tape recording, gradient checkpointing
+│   ├── neural_net.rs         # Neural networks - Linear, Conv2D, LayerNorm, Dropout, Residual, Sequential
+│   ├── transformer.rs        # Transformer - MHA, GQA, RoPE, SwiGLU, KV cache, Flash Attention
+│   ├── tokenizer_engine.rs   # Tokenizer - BPE, WordPiece, Unigram, byte-level fallback
+│   ├── training_engine.rs    # Training - Adam/AdamW/LAMB, LR schedulers, gradient accumulation
+│   ├── inference.rs          # Inference - batched inference, speculative decoding, beam search
+│   ├── model_adaptation.rs   # Adaptation - LoRA, QLoRA, adapter layers, prefix tuning
+│   ├── quantization.rs       # Quantization - INT8/INT4, GPTQ, NF4, mixed-precision graphs
 │   │
-│   ├── code_intelligence.rs  # Code intelligence — embeddings, similarity, bug prediction
-│   ├── program_synthesis.rs  # Program synthesis — type-guided, I/O synthesis, CEGIS
-│   ├── self_optimizer.rs     # Self-optimizer — RL pass ordering, cost model, auto-tuning
-│   ├── autonomous_agent.rs   # Autonomous agent — self-rewriting, reflection API, safety checks
-│   ├── reward_model.rs       # Reward model — preference learning, surrogate model, curiosity
+│   ├── code_intelligence.rs  # Code intelligence - embeddings, similarity, bug prediction
+│   ├── program_synthesis.rs  # Program synthesis - type-guided, I/O synthesis, CEGIS
+│   ├── self_optimizer.rs     # Self-optimizer - RL pass ordering, cost model, auto-tuning
+│   ├── autonomous_agent.rs   # Autonomous agent - self-rewriting, reflection API, safety checks
+│   ├── reward_model.rs       # Reward model - preference learning, surrogate model, curiosity
 │   │
-│   ├── differentiable.rs     # Differentiable — @differentiable, dual numbers, shape types
-│   ├── probabilistic.rs      # Probabilistic — distributions, MCMC, variational inference, BNNs
-│   ├── rl_framework.rs       # RL framework — DQN, PPO, A2C, replay buffers, multi-agent
-│   ├── simulation.rs         # Simulation — grid worlds, continuous control, code optimization env
+│   ├── differentiable.rs     # Differentiable - @differentiable, dual numbers, shape types
+│   ├── probabilistic.rs      # Probabilistic - distributions, MCMC, variational inference, BNNs
+│   ├── rl_framework.rs       # RL framework - DQN, PPO, A2C, replay buffers, multi-agent
+│   ├── simulation.rs         # Simulation - grid worlds, continuous control, code optimization env
 │   │
-│   ├── data_pipeline.rs      # Data pipeline — Dataset, DataLoader, transforms, streaming
-│   ├── experiment.rs         # Experiment tracking — run logging, hyperparameter search, registry
-│   ├── model_serving.rs      # Model serving — batched requests, versioning, ONNX export
-│   ├── ai_observability.rs   # AI observability — drift detection, fairness, SHAP, guardrails
+│   ├── data_pipeline.rs      # Data pipeline - Dataset, DataLoader, transforms, streaming
+│   ├── experiment.rs         # Experiment tracking - run logging, hyperparameter search, registry
+│   ├── model_serving.rs      # Model serving - batched requests, versioning, ONNX export
+│   ├── ai_observability.rs   # AI observability - drift detection, fairness, SHAP, guardrails
 │   │
-│   ├── wasm_aot.rs           # WASM AOT — standalone .wasm compilation, WASI, component model
-│   ├── distributed_build.rs  # Distributed build — package registry, remote compile, hermetic builds
-│   ├── formal_verification.rs # Formal verification — contracts, symbolic execution, SMT constraints
-│   ├── ide_features.rs       # IDE features — refactoring, code coverage, call graphs, complexity
-│   ├── nas.rs                # NAS — neural architecture search, SuperNet, ENAS controller
-│   ├── continual_learning.rs # Continual learning — EWC, progressive nets, experience replay
-│   └── federated_learning.rs # Federated learning — FedAvg, differential privacy, gossip protocol
+│   ├── wasm_aot.rs           # WASM AOT - standalone .wasm compilation, WASI, component model
+│   ├── distributed_build.rs  # Distributed build - package registry, remote compile, hermetic builds
+│   ├── formal_verification.rs # Formal verification - contracts, symbolic execution, SMT constraints
+│   ├── ide_features.rs       # IDE features - refactoring, code coverage, call graphs, complexity
+│   ├── nas.rs                # NAS - neural architecture search, SuperNet, ENAS controller
+│   ├── continual_learning.rs # Continual learning - EWC, progressive nets, experience replay
+│   └── federated_learning.rs # Federated learning - FedAvg, differential privacy, gossip protocol
 │
 ├── examples/                 # .sl example programs
 ├── vitalis.py                # Python FFI wrapper (ctypes)
-├── Cargo.toml                # Rust manifest — Cranelift 0.116, regex, ureq
+├── Cargo.toml                # Rust manifest - Cranelift 0.116, regex, ureq
 └── README.md                 # ← You are here
 ```
 
@@ -1273,7 +1273,7 @@ cargo doc --open
 Vitalis uses Rust Edition 2024 which has stricter rules:
 
 - `#[unsafe(no_mangle)]` instead of `#[no_mangle]`
-- `gen` is a reserved keyword — use `generation` instead
+- `gen` is a reserved keyword - use `generation` instead
 - All `unsafe` blocks require explicit `unsafe {}` wrapping
 
 <br>
@@ -1282,7 +1282,7 @@ Vitalis uses Rust Edition 2024 which has stricter rules:
 
 ```mermaid
 timeline
-    title Vitalis — From Zero to Self-Evolving Language
+    title Vitalis - From Zero to Self-Evolving Language
 
     v1 · Foundation
         : Lexer with Logos tokenizer
@@ -1411,9 +1411,9 @@ timeline
     v29 · Profiler, Memory Pools, FFI Bindgen, Type Classes, Build System & Benchmarks
         : Execution profiler with call graphs, flame graphs, hot-path detection, PGO hints
         : Profile-Guided Optimization with branch stats, inlining hints, block layout
-        : Advanced memory allocators — arena (bump), pool (free list), slab (generational handles),
+        : Advanced memory allocators - arena (bump), pool (free list), slab (generational handles),
           buddy (power-of-2 splitting/coalescing), RC heap with mark-sweep cycle detection
-        : Multi-language FFI bindgen — C ABI layout, padding, struct/union/enum generation
+        : Multi-language FFI bindgen - C ABI layout, padding, struct/union/enum generation
         : C header (.h) generator with include guards, typedefs, extern "C" declarations
         : TypeScript .d.ts generator for WASM exports with interfaces and type mapping
         : Calling conventions (C, Stdcall, Fastcall, System V AMD64, Windows x64)
@@ -1461,7 +1461,7 @@ timeline
         : 50 new stdlib builtins (regex_*, json_*, base64_*, btree_*, url_*, ecs_*)
         : 2,108 tests passing · 88 modules · ~72,000 LOC
 
-    v31–v32 · Tensor Engine & Neural Networks
+    v31-v32 · Tensor Engine & Neural Networks
         : First-class N-dimensional tensors with SIMD matmul (Goto algorithm)
         : Reverse-mode automatic differentiation (tape-based autograd)
         : Gradient checkpointing, clipping, second-order gradients
@@ -1469,7 +1469,7 @@ timeline
         : Training engine with Adam/AdamW/LAMB optimizers + LR schedulers
         : Mixed-precision training, gradient accumulation, checkpointing
 
-    v33–v34 · Transformers & Inference
+    v33-v34 · Transformers & Inference
         : Multi-Head & Grouped-Query Attention with RoPE and ALiBi
         : SwiGLU FFN, KV cache, Flash Attention approximation
         : BPE/WordPiece/Unigram tokenizer engine
@@ -1477,32 +1477,32 @@ timeline
         : LoRA, QLoRA, adapter layers, prefix tuning
         : INT8/INT4 quantization, GPTQ, NF4, mixed-precision graphs
 
-    v35–v36 · Code Intelligence & Autonomous Evolution
+    v35-v36 · Code Intelligence & Autonomous Evolution
         : Code embeddings, similarity search, bug prediction
         : Type-guided program synthesis, sketch completion, CEGIS
         : ML-driven compiler optimization with RL pass ordering
         : Self-rewriting programs with reflection API and safety verification
         : Learned fitness functions, curiosity-driven exploration
 
-    v37–v38 · Differentiable & RL Programming
+    v37-v38 · Differentiable & RL Programming
         : @differentiable annotation with auto backward pass generation
         : Probabilistic programming (MCMC, variational inference, BNNs)
         : RL framework (DQN, PPO, A2C, replay buffers, multi-agent)
         : Simulation environments for RL and coevolution
 
-    v39–v40 · Production AI Infrastructure
+    v39-v40 · Production AI Infrastructure
         : Data pipeline, DataLoader, transforms, streaming datasets
         : Experiment tracking, hyperparameter search, model registry
         : Model serving, batched inference, ONNX export
         : AI observability (drift detection, fairness, SHAP, guardrails)
 
-    v41–v42 · WASM AOT & Distributed Builds
+    v41-v42 · WASM AOT & Distributed Builds
         : WASM AOT target with WASI support and component model
         : Browser runtime shim, dead-code elimination, tree-shaking
         : Package registry, distributed compilation, hermetic builds
         : Content-addressed shared build cache
 
-    v43–v44 · Verification, IDE, NAS & Federated Learning
+    v43-v44 · Verification, IDE, NAS & Federated Learning
         : Formal verification with pre/post contracts and symbolic execution
         : IDE features (refactoring, coverage, call graphs, complexity)
         : Neural architecture search (SuperNet, ENAS controller)
@@ -1510,7 +1510,7 @@ timeline
         : Federated learning (FedAvg, differential privacy, gossip)
         : 2,627 tests passing · 117 modules · 110,000+ LOC
 
-    v45–v60 · Systems Programming, GC, Distributed Primitives & Advanced Runtime
+    v45-v60 · Systems Programming, GC, Distributed Primitives & Advanced Runtime
         : Green threads runtime, tracing GC with concurrent marking
         : KV store, database primitives, consensus protocols (Raft)
         : Polyhedral optimization, parallel runtime, tiered JIT
@@ -1519,7 +1519,7 @@ timeline
         : Cloud deployment, service mesh, LLM compiler assist
         : Computer vision, audio processing, certified compiler
 
-    v201–v300 · Neuromorphic Computing Era
+    v201-v300 · Neuromorphic Computing Era
         : Spike engine with priority-queue event system
         : Multi-compartment LIF/Izhikevich neurons
         : Advanced synapse models (STP facilitation/depression)
@@ -1529,7 +1529,7 @@ timeline
         : GPU-accelerated neuromorphic simulation
         : Spike encoding/decoding (rate, temporal, phase coding)
 
-    v301–v600 · Domain Libraries & Cognitive Compiler
+    v301-v600 · Domain Libraries & Cognitive Compiler
         : 155 domain-specific modules (systems, ML, security, testing)
         : Semantic graph engine, code reasoning, causal inference
         : Compiler introspection, adaptive pipeline, workload prediction
@@ -1537,19 +1537,19 @@ timeline
         : Neural parser, neural type inference, neural optimizer
         : Spike scheduler, synaptic allocator, predictive execution
 
-    v601–v1333 · Research & Experimental Modules
+    v601-v1333.1.0 · Research, Hardening & Experimental Modules
         : Cognitive compiler architecture (semantic understanding, self-aware optimization)
         : Neural compilation pipeline (neural register allocation, scheduling)
         : Structural scaffolds for consciousness, AGI, and meta-cognition research
         : Post-singularity naming conventions (these modules are experimental placeholders)
-        : 7,500 tests passing · 455 modules · 189,000+ LOC
+        : 7,424 tests passing · 450 library modules (455 files) · 189,000+ LOC
 ```
 
 <br>
 
 ## 📄 License
 
-[MIT License](LICENSE) — use it, fork it, evolve it.
+Dual-licensed under [MIT License](LICENSE-MIT) or [Apache License 2.0](LICENSE-APACHE). Use it, fork it, evolve it.
 
 <br>
 

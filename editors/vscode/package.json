@@ -15,6 +15,9 @@
   "categories": ["Programming Languages"],
   "activationEvents": ["onLanguage:vitalis"],
   "main": "./extension.js",
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
   "contributes": {
     "languages": [
       {

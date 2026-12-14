@@ -280,10 +280,14 @@ pub unsafe extern "C" fn hotpath_tally_votes(
 /// `votes_json` must be a valid null-terminated JSON array string: `["a","b","a"]`
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn hotpath_tally_string_votes(votes_json: *const c_char) -> *mut c_char {
-    let input = match unsafe { CStr::from_ptr(votes_json) }.to_str() {
-        Ok(s) => s,
-        Err(_) => return alloc_cstring("{}"),
-    };
+    std::panic::catch_unwind(|| {
+        if votes_json.is_null() {
+            return alloc_cstring("{}");
+        }
+        let input = match unsafe { CStr::from_ptr(votes_json) }.to_str() {
+            Ok(s) => s,
+            Err(_) => return alloc_cstring("{}"),
+        };
 
     // Simple JSON array parser (no dependency needed)
     let votes: Vec<String> = parse_json_string_array(input);
@@ -314,6 +318,7 @@ pub unsafe extern "C" fn hotpath_tally_string_votes(votes_json: *const c_char) -
         "{{\"winner\":\"{}\",\"agreement\":{:.4},\"counts\":{{{}}}}}",
         winner, agreement, counts_json
     ))
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 // ─── 6. Cognitive Complexity ───────────────────────────────────────────

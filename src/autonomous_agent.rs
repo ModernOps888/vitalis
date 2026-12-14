@@ -583,8 +583,16 @@ fn agent_store_insert(agent: Agent) -> i64 {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_agent_create(name_ptr: *const u8, name_len: i64) -> i64 {
-    let name = unsafe { std::str::from_utf8_unchecked(std::slice::from_raw_parts(name_ptr, name_len as usize)) };
-    agent_store_insert(Agent::new(name))
+    std::panic::catch_unwind(|| {
+        if name_ptr.is_null() || name_len < 0 {
+            return -1;
+        }
+        let bytes = unsafe { std::slice::from_raw_parts(name_ptr, name_len as usize) };
+        let Ok(name) = std::str::from_utf8(bytes) else {
+            return -1;
+        };
+        agent_store_insert(Agent::new(name))
+    }).unwrap_or(-1)
 }
 
 #[unsafe(no_mangle)]

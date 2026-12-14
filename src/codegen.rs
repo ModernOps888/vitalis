@@ -4201,12 +4201,38 @@ extern "C" fn slang_async_run_all() -> i64 {
 }
 
 // ─── v18: Networking functions ───────────────────────────────────────────
+const HTTP_TIMEOUT_SECS: u64 = 15;
+const HTTP_MAX_BODY_BYTES: u64 = 4 * 1024 * 1024; // 4 MiB cap
+
+fn http_agent() -> ureq::Agent {
+    ureq::AgentBuilder::new()
+        .timeout_connect(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(HTTP_TIMEOUT_SECS))
+        .build()
+}
+
+fn read_capped_body(resp: ureq::Response) -> String {
+    use std::io::Read;
+    let mut buf = Vec::new();
+    let limit = HTTP_MAX_BODY_BYTES.saturating_add(1);
+    if resp.into_reader().take(limit).read_to_end(&mut buf).is_err() {
+        return String::new();
+    }
+    if buf.len() as u64 > HTTP_MAX_BODY_BYTES {
+        buf.truncate(HTTP_MAX_BODY_BYTES as usize);
+    }
+    String::from_utf8_lossy(&buf).into_owned()
+}
+
 extern "C" fn slang_http_get(url: *const i8) -> *const i8 {
     if url.is_null() { return intern_cstr("") as *const i8; }
     let url_str = unsafe { std::ffi::CStr::from_ptr(url).to_string_lossy() };
-    match ureq::get(&url_str).call() {
+    if !url_str.starts_with("http://") && !url_str.starts_with("https://") {
+        return intern_cstr("") as *const i8;
+    }
+    match http_agent().get(&url_str).call() {
         Ok(resp) => {
-            let body = resp.into_string().unwrap_or_default();
+            let body = read_capped_body(resp);
             intern_cstr(&body) as *const i8
         }
         Err(_) => intern_cstr("") as *const i8,
@@ -4216,14 +4242,17 @@ extern "C" fn slang_http_get(url: *const i8) -> *const i8 {
 extern "C" fn slang_http_post(url: *const i8, body: *const i8) -> *const i8 {
     if url.is_null() { return intern_cstr("") as *const i8; }
     let url_str = unsafe { std::ffi::CStr::from_ptr(url).to_string_lossy() };
+    if !url_str.starts_with("http://") && !url_str.starts_with("https://") {
+        return intern_cstr("") as *const i8;
+    }
     let body_str = if body.is_null() {
         String::new()
     } else {
         unsafe { std::ffi::CStr::from_ptr(body).to_string_lossy().into_owned() }
     };
-    match ureq::post(&url_str).send_string(&body_str) {
+    match http_agent().post(&url_str).send_string(&body_str) {
         Ok(resp) => {
-            let response_body = resp.into_string().unwrap_or_default();
+            let response_body = read_capped_body(resp);
             intern_cstr(&response_body) as *const i8
         }
         Err(_) => intern_cstr("") as *const i8,
@@ -4233,7 +4262,10 @@ extern "C" fn slang_http_post(url: *const i8, body: *const i8) -> *const i8 {
 extern "C" fn slang_http_status(url: *const i8) -> i64 {
     if url.is_null() { return 0; }
     let url_str = unsafe { std::ffi::CStr::from_ptr(url).to_string_lossy() };
-    match ureq::get(&url_str).call() {
+    if !url_str.starts_with("http://") && !url_str.starts_with("https://") {
+        return 0;
+    }
+    match http_agent().get(&url_str).call() {
         Ok(resp) => resp.status() as i64,
         Err(ureq::Error::Status(code, _)) => code as i64,
         Err(_) => 0,
@@ -4586,14 +4618,15 @@ fn gui_set_pixel(buf: &mut [u32], w: usize, h: usize, x: i32, y: i32, color: u32
 }
 
 extern "C" fn slang_gui_open(width: i64, height: i64) -> i64 {
-    let w = width.max(100) as usize;
-    let h = height.max(100) as usize;
+    let w = width.clamp(100, 7680) as usize;
+    let h = height.clamp(100, 4320) as usize;
+    let Some(pixel_count) = w.checked_mul(h) else { return 0; };
     let mut opts = minifb::WindowOptions::default();
     opts.resize = true;
-    match minifb::Window::new("Void·Vitalis Studio — Vitalis on Vitalis", w, h, opts) {
+    match minifb::Window::new("Vitalis Studio - Vitalis on Vitalis", w, h, opts) {
         Ok(mut win) => {
             win.set_target_fps(30);
-            let buf = vec![0x080b12u32; w * h];
+            let buf = vec![0x080b12u32; pixel_count];
             let mut g = GUI_STATE.lock().unwrap();
             *g = Some(GuiState { window: win, buf, w, h });
             1
@@ -12475,9 +12508,11 @@ fn main() -> i64 {
     }
 
     // -- v143: Structured Audit Trail Tests ---------------------------
+    static AUDIT_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
     fn test_v143_audit_event_and_count() {
+        let _g = AUDIT_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_audit_clear();
         assert_eq!(super::slang_audit_count(), 0);
         let cat = std::ffi::CString::new("AUTH").unwrap();
@@ -12490,6 +12525,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v143_audit_multiple_events() {
+        let _g = AUDIT_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_audit_clear();
         for i in 0..5 {
             let cat = std::ffi::CString::new(format!("CAT{}", i)).unwrap();
@@ -12503,6 +12539,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v143_audit_clear() {
+        let _g = AUDIT_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_audit_clear();
         let cat = std::ffi::CString::new("X").unwrap();
         let act = std::ffi::CString::new("Y").unwrap();
@@ -12515,6 +12552,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v143_audit_null_safe() {
+        let _g = AUDIT_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_audit_clear();
         super::slang_audit_event(std::ptr::null(), std::ptr::null(), std::ptr::null());
         assert_eq!(super::slang_audit_count(), 1);
@@ -12523,6 +12561,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v143_audit_dump_does_not_panic() {
+        let _g = AUDIT_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_audit_clear();
         let cat = std::ffi::CString::new("SYS").unwrap();
         let act = std::ffi::CString::new("START").unwrap();
@@ -12534,6 +12573,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v143_audit_last_returns_data() {
+        let _g = AUDIT_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_audit_clear();
         let cat = std::ffi::CString::new("NET").unwrap();
         let act = std::ffi::CString::new("CONNECT").unwrap();
@@ -13332,8 +13372,10 @@ fn main() -> i64 {
     }
 
     // -- v150: Sandbox Enforcement tests --------------------------------
+    static SANDBOX_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     #[test]
     fn test_v150_sandbox_create_activate() {
+        let _g = SANDBOX_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_sandbox_destroy(); // cleanup
         let r = super::slang_sandbox_create();
         assert_eq!(r, 1, "First create should return 1");
@@ -13342,6 +13384,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v150_sandbox_double_create() {
+        let _g = SANDBOX_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_sandbox_destroy();
         super::slang_sandbox_create();
         let r = super::slang_sandbox_create();
@@ -13351,6 +13394,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v150_sandbox_deny_by_default() {
+        let _g = SANDBOX_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_sandbox_destroy();
         super::slang_sandbox_create();
         let fs = std::ffi::CString::new("fs").unwrap();
@@ -13360,6 +13404,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v150_sandbox_allow_capability() {
+        let _g = SANDBOX_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_sandbox_destroy();
         super::slang_sandbox_create();
         let net = std::ffi::CString::new("net").unwrap();
@@ -13370,6 +13415,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v150_sandbox_violations_tracked() {
+        let _g = SANDBOX_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_sandbox_destroy();
         super::slang_sandbox_create();
         let exec = std::ffi::CString::new("exec").unwrap();
@@ -13382,6 +13428,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v150_sandbox_destroy() {
+        let _g = SANDBOX_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_sandbox_destroy();
         super::slang_sandbox_create();
         let r = super::slang_sandbox_destroy();
@@ -13392,6 +13439,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v150_sandbox_no_sandbox_allows_all() {
+        let _g = SANDBOX_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_sandbox_destroy();
         let fs = std::ffi::CString::new("fs").unwrap();
         assert_eq!(super::slang_sandbox_check(fs.as_ptr()), 1, "No sandbox = all allowed");
@@ -13399,6 +13447,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v150_sandbox_unknown_capability() {
+        let _g = SANDBOX_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_sandbox_destroy();
         super::slang_sandbox_create();
         let unknown = std::ffi::CString::new("quantum").unwrap();
@@ -13409,6 +13458,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v150_sandbox_null_safety() {
+        let _g = SANDBOX_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_sandbox_destroy();
         super::slang_sandbox_create();
         assert_eq!(super::slang_sandbox_allow(std::ptr::null()), 0);
@@ -13418,6 +13468,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v150_sandbox_multiple_capabilities() {
+        let _g = SANDBOX_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_sandbox_destroy();
         super::slang_sandbox_create();
         let fs = std::ffi::CString::new("fs").unwrap();
@@ -13443,8 +13494,11 @@ fn main() -> i64 {
     }
 
     // -- v151: Security Audit Logger tests ------------------------------
+    static SECURITY_LOG_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn test_v151_security_log_basic() {
+        let _g = SECURITY_LOG_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_security_log_clear();
         let ev = std::ffi::CString::new("login_attempt").unwrap();
         let sev = std::ffi::CString::new("info").unwrap();
@@ -13455,6 +13509,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v151_security_log_multiple() {
+        let _g = SECURITY_LOG_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let baseline = super::slang_security_log_count();
         let events = [("v151m_login", "info"), ("v151m_failed_auth", "warn"), ("v151m_breach", "critical")];
         for (ev, sev) in &events {
@@ -13467,6 +13522,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v151_security_log_verify_valid() {
+        let _g = SECURITY_LOG_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_security_log_clear();
         let e1 = std::ffi::CString::new("event1").unwrap();
         let e2 = std::ffi::CString::new("event2").unwrap();
@@ -13478,12 +13534,14 @@ fn main() -> i64 {
 
     #[test]
     fn test_v151_security_log_verify_empty() {
+        let _g = SECURITY_LOG_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_security_log_clear();
         assert_eq!(super::slang_security_log_verify(), 1, "Empty log should verify");
     }
 
     #[test]
     fn test_v151_security_log_clear() {
+        let _g = SECURITY_LOG_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_security_log_clear();
         let ev = std::ffi::CString::new("tmp").unwrap();
         let sev = std::ffi::CString::new("info").unwrap();
@@ -13495,6 +13553,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v151_security_log_dump_no_crash() {
+        let _g = SECURITY_LOG_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         super::slang_security_log_clear();
         super::slang_security_log_dump(); // empty
         let ev = std::ffi::CString::new("test_dump").unwrap();
@@ -13505,6 +13564,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v151_security_log_null_safety() {
+        let _g = SECURITY_LOG_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let ev = std::ffi::CString::new("e").unwrap();
         assert_eq!(super::slang_security_log(std::ptr::null(), ev.as_ptr()), -1);
         assert_eq!(super::slang_security_log(ev.as_ptr(), std::ptr::null()), -1);

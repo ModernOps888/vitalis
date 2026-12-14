@@ -43,11 +43,17 @@ pub extern "C" fn phil_axiom_count() -> usize { PhilosophicalCore::axiom_count()
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test] fn test_add_axiom() { PhilosophicalCore::reset(); PhilosophicalCore::add_axiom("identity", true); assert_eq!(PhilosophicalCore::axiom_count(), 1); }
-    #[test] fn test_derive() { PhilosophicalCore::reset(); let d = PhilosophicalCore::derive(); assert_eq!(d, 1); }
-    #[test] fn test_consistency_all_valid() { PhilosophicalCore::reset(); PhilosophicalCore::add_axiom("a", true); assert!((PhilosophicalCore::consistency() - 1.0).abs() < 1e-9); }
-    #[test] fn test_consistency_mixed() { PhilosophicalCore::reset(); PhilosophicalCore::add_axiom("a", true); PhilosophicalCore::add_axiom("b", false); assert!((PhilosophicalCore::consistency() - 0.5).abs() < 1e-9); }
-    #[test] fn test_derivations_accumulate() { PhilosophicalCore::reset(); PhilosophicalCore::derive(); let d = PhilosophicalCore::derive(); assert_eq!(d, 2); }
-    #[test] fn test_multiple_axioms() { PhilosophicalCore::reset(); for _ in 0..5 { PhilosophicalCore::add_axiom("x", true); } assert_eq!(PhilosophicalCore::axiom_count(), 5); }
-    #[test] fn test_reset() { PhilosophicalCore::reset(); PhilosophicalCore::add_axiom("z", true); PhilosophicalCore::reset(); assert_eq!(PhilosophicalCore::axiom_count(), 0); }
+    static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    fn reset_guard() -> std::sync::MutexGuard<'static, ()> {
+        let g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        PhilosophicalCore::reset();
+        g
+    }
+    #[test] fn test_add_axiom() { let _g = reset_guard(); PhilosophicalCore::add_axiom("identity", true); assert_eq!(PhilosophicalCore::axiom_count(), 1); }
+    #[test] fn test_derive() { let _g = reset_guard(); let d = PhilosophicalCore::derive(); assert_eq!(d, 1); }
+    #[test] fn test_consistency_all_valid() { let _g = reset_guard(); PhilosophicalCore::add_axiom("a", true); assert!((PhilosophicalCore::consistency() - 1.0).abs() < 1e-9); }
+    #[test] fn test_consistency_mixed() { let _g = reset_guard(); PhilosophicalCore::add_axiom("a", true); PhilosophicalCore::add_axiom("b", false); assert!((PhilosophicalCore::consistency() - 0.5).abs() < 1e-9); }
+    #[test] fn test_derivations_accumulate() { let _g = reset_guard(); PhilosophicalCore::derive(); let d = PhilosophicalCore::derive(); assert_eq!(d, 2); }
+    #[test] fn test_multiple_axioms() { let _g = reset_guard(); for _ in 0..5 { PhilosophicalCore::add_axiom("x", true); } assert_eq!(PhilosophicalCore::axiom_count(), 5); }
+    #[test] fn test_reset() { let _g = reset_guard(); PhilosophicalCore::add_axiom("z", true); PhilosophicalCore::reset(); assert_eq!(PhilosophicalCore::axiom_count(), 0); }
 }

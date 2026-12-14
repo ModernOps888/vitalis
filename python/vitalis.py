@@ -31,22 +31,39 @@ Usage:
 """
 
 import ctypes
+import ctypes.util
 import json
 import os
+import shutil
 import sys
 
-# ─── Locate the DLL ─────────────────────────────────────────────────────
+# ─── Locate the shared library ──────────────────────────────────────────
+
+def _lib_filename():
+    if sys.platform == "win32":
+        return "vitalis.dll"
+    if sys.platform == "darwin":
+        return "libvitalis.dylib"
+    return "libvitalis.so"
+
 
 def _find_dll():
-    """Find vitalis.dll — checks multiple locations."""
+    """Find the compiled Vitalis shared library across platform and repo locations."""
+    lib_name = _lib_filename()
+    here = os.path.dirname(os.path.abspath(__file__))
+    repo_root = os.path.dirname(here)
+
     candidates = [
-        # Development build
-        os.path.join(os.path.dirname(__file__), "slang", "target", "debug", "vitalis.dll"),
-        os.path.join(os.path.dirname(__file__), "slang", "target", "release", "vitalis.dll"),
+        # Workspace Cargo builds (release first, then debug)
+        os.path.join(repo_root, "target", "release", lib_name),
+        os.path.join(repo_root, "target", "debug", lib_name),
         # Installed alongside this module
-        os.path.join(os.path.dirname(__file__), "vitalis.dll"),
-        # System PATH
-        "vitalis.dll",
+        os.path.join(here, lib_name),
+        # Legacy nested layout
+        os.path.join(here, "slang", "target", "release", lib_name),
+        os.path.join(here, "slang", "target", "debug", lib_name),
+        # Current working directory
+        os.path.join(os.getcwd(), lib_name),
     ]
     # Also check via env var
     env_path = os.environ.get("VITALIS_LIB_PATH") or os.environ.get("SLANG_LIB_PATH")
@@ -57,10 +74,18 @@ def _find_dll():
         if os.path.isfile(path):
             return path
 
+    which_path = shutil.which(lib_name)
+    if which_path and os.path.isfile(which_path):
+        return which_path
+
+    found = ctypes.util.find_library("vitalis")
+    if found:
+        return found
+
     raise FileNotFoundError(
-        f"vitalis.dll not found. Searched:\n" +
+        f"{lib_name} not found. Searched:\n" +
         "\n".join(f"  - {p}" for p in candidates) +
-        "\n\nBuild with: cd slang && cargo build"
+        "\n\nBuild with: cargo build --release"
     )
 
 

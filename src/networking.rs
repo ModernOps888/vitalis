@@ -157,10 +157,20 @@ struct HttpResponse {
     body: Option<String>,
 }
 
+fn strip_crlf(s: &str) -> String {
+    s.chars().filter(|&c| c != '\r' && c != '\n' && c != '\0').collect()
+}
+
+fn has_crlf_or_nul(s: &str) -> bool {
+    s.bytes().any(|b| b == b'\r' || b == b'\n' || b == 0)
+}
+
 fn build_http_request(method: &str, path: &str, headers: &[(String, String)], body: Option<&str>) -> String {
-    let mut req = format!("{} {} HTTP/1.1\r\n", method, path);
+    let clean_method = strip_crlf(method);
+    let clean_path = strip_crlf(path);
+    let mut req = format!("{} {} HTTP/1.1\r\n", clean_method, clean_path);
     for (k, v) in headers {
-        req.push_str(&format!("{}: {}\r\n", k, v));
+        req.push_str(&format!("{}: {}\r\n", strip_crlf(k), strip_crlf(v)));
     }
     if let Some(b) = body {
         req.push_str(&format!("Content-Length: {}\r\n", b.len()));
@@ -210,9 +220,9 @@ fn parse_http_request(input: &str) -> Result<HttpRequest, String> {
 }
 
 fn build_http_response(status_code: u16, reason: &str, headers: &[(String, String)], body: Option<&str>) -> String {
-    let mut resp = format!("HTTP/1.1 {} {}\r\n", status_code, reason);
+    let mut resp = format!("HTTP/1.1 {} {}\r\n", status_code, strip_crlf(reason));
     for (k, v) in headers {
-        resp.push_str(&format!("{}: {}\r\n", k, v));
+        resp.push_str(&format!("{}: {}\r\n", strip_crlf(k), strip_crlf(v)));
     }
     if let Some(b) = body {
         resp.push_str(&format!("Content-Length: {}\r\n", b.len()));
@@ -726,22 +736,37 @@ fn build_query_string(params: &[(String, String)]) -> String {
 
 // ─── FFI Layer ──────────────────────────────────────────────────────
 
+unsafe fn cstr_or<'a>(ptr: *const c_char, default: &'a str) -> &'a str {
+    if ptr.is_null() {
+        return default;
+    }
+    unsafe { CStr::from_ptr(ptr) }.to_str().unwrap_or(default)
+}
+
+fn alloc_cstr(s: &str) -> *mut c_char {
+    CString::new(s)
+        .unwrap_or_else(|_| CString::new("").unwrap())
+        .into_raw()
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_url_parse(input: *const c_char) -> *mut c_char {
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let result = match parse_url(input) {
-        Ok(url) => format!(
-            "scheme={}\thost={}\tport={}\tpath={}\tquery={}\tfragment={}",
-            url.scheme,
-            url.host,
-            url.port.map_or("".into(), |p| p.to_string()),
-            url.path,
-            url.query.unwrap_or_default(),
-            url.fragment.unwrap_or_default(),
-        ),
-        Err(e) => format!("error={}", e),
-    };
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let input = unsafe { cstr_or(input, "") };
+        let result = match parse_url(input) {
+            Ok(url) => format!(
+                "scheme={}\thost={}\tport={}\tpath={}\tquery={}\tfragment={}",
+                url.scheme,
+                url.host,
+                url.port.map_or("".into(), |p| p.to_string()),
+                url.path,
+                url.query.unwrap_or_default(),
+                url.fragment.unwrap_or_default(),
+            ),
+            Err(e) => format!("error={}", e),
+        };
+        alloc_cstr(&result)
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
@@ -750,58 +775,73 @@ pub extern "C" fn vitalis_http_build_request(
     path: *const c_char,
     host: *const c_char,
 ) -> *mut c_char {
-    let method = unsafe { CStr::from_ptr(method) }.to_str().unwrap_or("GET");
-    let path = unsafe { CStr::from_ptr(path) }.to_str().unwrap_or("/");
-    let host = unsafe { CStr::from_ptr(host) }.to_str().unwrap_or("localhost");
-    let headers = vec![("Host".to_string(), host.to_string())];
-    let result = build_http_request(method, path, &headers, None);
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let method = unsafe { cstr_or(method, "GET") };
+        let path = unsafe { cstr_or(path, "/") };
+        let host = unsafe { cstr_or(host, "localhost") };
+        if has_crlf_or_nul(method) || has_crlf_or_nul(path) || has_crlf_or_nul(host) {
+            return alloc_cstr("error=CRLF injection rejected");
+        }
+        let headers = vec![("Host".to_string(), host.to_string())];
+        let result = build_http_request(method, path, &headers, None);
+        alloc_cstr(&result)
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_http_parse_request(input: *const c_char) -> *mut c_char {
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let result = match parse_http_request(input) {
-        Ok(req) => format!(
-            "method={}\tpath={}\tversion={}\theaders={}",
-            req.method,
-            req.path,
-            req.version,
-            req.headers.len()
-        ),
-        Err(e) => format!("error={}", e),
-    };
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let input = unsafe { cstr_or(input, "") };
+        let result = match parse_http_request(input) {
+            Ok(req) => format!(
+                "method={}\tpath={}\tversion={}\theaders={}",
+                req.method,
+                req.path,
+                req.version,
+                req.headers.len()
+            ),
+            Err(e) => format!("error={}", e),
+        };
+        alloc_cstr(&result)
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_is_valid_ipv4(addr: *const c_char) -> i64 {
-    let addr = unsafe { CStr::from_ptr(addr) }.to_str().unwrap_or("");
-    if is_valid_ipv4(addr) { 1 } else { 0 }
+    std::panic::catch_unwind(|| {
+        let addr = unsafe { cstr_or(addr, "") };
+        if is_valid_ipv4(addr) { 1 } else { 0 }
+    }).unwrap_or(0)
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_is_valid_ipv6(addr: *const c_char) -> i64 {
-    let addr = unsafe { CStr::from_ptr(addr) }.to_str().unwrap_or("");
-    if is_valid_ipv6(addr) { 1 } else { 0 }
+    std::panic::catch_unwind(|| {
+        let addr = unsafe { cstr_or(addr, "") };
+        if is_valid_ipv6(addr) { 1 } else { 0 }
+    }).unwrap_or(0)
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_parse_query_string(query: *const c_char) -> *mut c_char {
-    let query = unsafe { CStr::from_ptr(query) }.to_str().unwrap_or("");
-    let params = parse_query_string(query);
-    let parts: Vec<String> = params.iter().map(|(k, v)| format!("{}={}", k, v)).collect();
-    let result = parts.join("\t");
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let query = unsafe { cstr_or(query, "") };
+        let params = parse_query_string(query);
+        let parts: Vec<String> = params.iter().map(|(k, v)| format!("{}={}", k, v)).collect();
+        let result = parts.join("\t");
+        alloc_cstr(&result)
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_dns_build_query(name: *const c_char, record_type: i64) -> *mut c_char {
-    let name = unsafe { CStr::from_ptr(name) }.to_str().unwrap_or("");
-    let packet = build_dns_query(name, record_type as u16);
-    // Return as hex string
-    let hex: String = packet.iter().map(|b| format!("{:02x}", b)).collect();
-    CString::new(hex).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let name = unsafe { cstr_or(name, "") };
+        let packet = build_dns_query(name, record_type as u16);
+        // Return as hex string
+        let hex: String = packet.iter().map(|b| format!("{:02x}", b)).collect();
+        alloc_cstr(&hex)
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 // ─── Tests ──────────────────────────────────────────────────────────
@@ -1108,5 +1148,28 @@ mod tests {
         assert!(!s.is_empty());
         // Should be hex-encoded DNS packet
         assert!(s.chars().all(|c| c.is_ascii_hexdigit()));
+    }
+
+    #[test]
+    fn test_http_crlf_and_null_guards() {
+        let req = build_http_request(
+            "GET\r\nEvil: 1",
+            "/test\r\nInjected: yes",
+            &[("X-Test\r\nBad".into(), "val\r\nX-Injected: 1".into())],
+            None,
+        );
+        assert!(!req.contains("\r\nEvil: 1"));
+        assert!(!req.contains("\r\nInjected: yes"));
+        assert!(!req.contains("\r\nX-Injected: 1"));
+
+        let bad_method = CString::new("GET\r\n").unwrap();
+        let path = CString::new("/").unwrap();
+        let host = CString::new("example.com").unwrap();
+        let ffi_res = vitalis_http_build_request(bad_method.as_ptr(), path.as_ptr(), host.as_ptr());
+        let ffi_str = unsafe { CString::from_raw(ffi_res) }.into_string().unwrap();
+        assert!(ffi_str.starts_with("error="));
+
+        assert_eq!(vitalis_is_valid_ipv4(std::ptr::null()), 0);
+        assert_eq!(vitalis_is_valid_ipv6(std::ptr::null()), 0);
     }
 }

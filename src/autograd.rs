@@ -976,8 +976,11 @@ mod tests {
 
     // ── v116: FFI + JIT integration tests ────────────────────────────
 
+    static V116_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn test_v116_ffi_scalar_creation() {
+        let _g = V116_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         vitalis_autograd_clear();
         let val: f64 = 5.0;
         let id = vitalis_autograd_scalar(val.to_bits() as i64);
@@ -989,6 +992,7 @@ mod tests {
 
     #[test]
     fn test_v116_ffi_add_and_numel() {
+        let _g = V116_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         vitalis_autograd_clear();
         let a = vitalis_autograd_scalar(3.0_f64.to_bits() as i64);
         let b = vitalis_autograd_scalar(4.0_f64.to_bits() as i64);
@@ -1002,6 +1006,7 @@ mod tests {
 
     #[test]
     fn test_v116_ffi_mul_and_backward() {
+        let _g = V116_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         vitalis_autograd_clear();
         let a = vitalis_autograd_scalar(3.0_f64.to_bits() as i64);
         let b = vitalis_autograd_scalar(4.0_f64.to_bits() as i64);
@@ -1016,6 +1021,7 @@ mod tests {
 
     #[test]
     fn test_v116_ffi_sum() {
+        let _g = V116_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         vitalis_autograd_clear();
         let a = vitalis_autograd_scalar(2.0_f64.to_bits() as i64);
         let b = vitalis_autograd_scalar(3.0_f64.to_bits() as i64);
@@ -1028,6 +1034,7 @@ mod tests {
 
     #[test]
     fn test_v116_jit_autograd_add() {
+        let _g = V116_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let source = r#"
 fn main() -> i64 {
     autograd_clear();
@@ -1045,6 +1052,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v116_jit_autograd_mul_numel() {
+        let _g = V116_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let source = r#"
 fn main() -> i64 {
     autograd_clear();

@@ -1,8 +1,8 @@
 [package]
 name = "vitalis"
-version = "1333.0.0"
+version = "1333.1.0"
 edition = "2024"
-description = "Vitalis \u2014 a JIT/AOT-compiled systems language built on Cranelift for autonomous code evolution, neuromorphic computing, and structured memory. 455 modules, 7,500 tests, 2,772 FFI exports. Pure Rust. No LLVM."
+description = "Vitalis - a JIT/AOT-compiled systems language built on Cranelift for autonomous code evolution, neuromorphic computing, and structured memory. 450 library modules (455 source files), 7,424 unit tests, 2,772 FFI exports. Pure Rust. No LLVM."
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/ModernOps888/vitalis"
 homepage = "https://github.com/ModernOps888/vitalis"

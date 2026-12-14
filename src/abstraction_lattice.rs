@@ -55,10 +55,16 @@ pub extern "C" fn al_levels() -> i64 { AbstractionLattice::level_count() as i64 
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test] fn test_add() { AbstractionLattice::reset(); assert_eq!(AbstractionLattice::add_level("bits", 0), 1); }
-    #[test] fn test_ascend() { AbstractionLattice::reset(); AbstractionLattice::add_level("low", 1); AbstractionLattice::add_level("high", 5); assert!(AbstractionLattice::ascend("low", "high")); }
-    #[test] fn test_ascend_fail() { AbstractionLattice::reset(); AbstractionLattice::add_level("a", 5); AbstractionLattice::add_level("b", 1); assert!(!AbstractionLattice::ascend("a", "b")); }
-    #[test] fn test_descend() { AbstractionLattice::reset(); AbstractionLattice::add_level("high", 10); AbstractionLattice::add_level("low", 1); assert!(AbstractionLattice::descend("high", "low")); }
-    #[test] fn test_current() { AbstractionLattice::reset(); AbstractionLattice::add_level("a", 1); AbstractionLattice::add_level("b", 5); AbstractionLattice::ascend("a", "b"); assert_eq!(AbstractionLattice::current_level(), 5); }
-    #[test] fn test_ffi() { AbstractionLattice::reset(); assert_eq!(al_level(), 0); }
+    static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    fn reset_guard() -> std::sync::MutexGuard<'static, ()> {
+        let g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        AbstractionLattice::reset();
+        g
+    }
+    #[test] fn test_add() { let _g = reset_guard(); assert_eq!(AbstractionLattice::add_level("bits", 0), 1); }
+    #[test] fn test_ascend() { let _g = reset_guard(); AbstractionLattice::add_level("low", 1); AbstractionLattice::add_level("high", 5); assert!(AbstractionLattice::ascend("low", "high")); }
+    #[test] fn test_ascend_fail() { let _g = reset_guard(); AbstractionLattice::add_level("a", 5); AbstractionLattice::add_level("b", 1); assert!(!AbstractionLattice::ascend("a", "b")); }
+    #[test] fn test_descend() { let _g = reset_guard(); AbstractionLattice::add_level("high", 10); AbstractionLattice::add_level("low", 1); assert!(AbstractionLattice::descend("high", "low")); }
+    #[test] fn test_current() { let _g = reset_guard(); AbstractionLattice::add_level("a", 1); AbstractionLattice::add_level("b", 5); AbstractionLattice::ascend("a", "b"); assert_eq!(AbstractionLattice::current_level(), 5); }
+    #[test] fn test_ffi() { let _g = reset_guard(); assert_eq!(al_level(), 0); }
 }

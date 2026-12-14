@@ -58,41 +58,46 @@ pub extern "C" fn slang_escape_clear() -> i64 {
 mod tests {
     use super::*;
 
-    fn reset() { slang_escape_clear(); }
+    static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    fn reset() -> std::sync::MutexGuard<'static, ()> {
+        let g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        slang_escape_clear();
+        g
+    }
 
     #[test]
     fn test_no_escape_promotes() {
-        reset();
+        let _g = reset();
         assert_eq!(slang_escape_analyze(1, 0), 1); // no-escape → promoted
     }
 
     #[test]
     fn test_escape_via_return() {
-        reset();
+        let _g = reset();
         assert_eq!(slang_escape_analyze(1, 1), 0); // escapes → not promoted
     }
 
     #[test]
     fn test_escape_via_closure() {
-        reset();
+        let _g = reset();
         assert_eq!(slang_escape_analyze(1, 2), 0);
     }
 
     #[test]
     fn test_escape_via_call_arg() {
-        reset();
+        let _g = reset();
         assert_eq!(slang_escape_analyze(1, 3), 0);
     }
 
     #[test]
     fn test_escape_via_store() {
-        reset();
+        let _g = reset();
         assert_eq!(slang_escape_analyze(1, 4), 0);
     }
 
     #[test]
     fn test_stack_promoted_count() {
-        reset();
+        let _g = reset();
         slang_escape_analyze(1, 0);
         slang_escape_analyze(2, 0);
         slang_escape_analyze(3, 1);
@@ -101,7 +106,7 @@ mod tests {
 
     #[test]
     fn test_summary_count() {
-        reset();
+        let _g = reset();
         slang_escape_analyze(1, 0);
         slang_escape_analyze(2, 1);
         slang_escape_analyze(3, 2);
@@ -110,7 +115,7 @@ mod tests {
 
     #[test]
     fn test_clear_returns_count() {
-        reset();
+        let _g = reset();
         slang_escape_analyze(1, 0);
         slang_escape_analyze(2, 0);
         let cleared = slang_escape_clear();
@@ -121,7 +126,7 @@ mod tests {
 
     #[test]
     fn test_multiple_scopes() {
-        reset();
+        let _g = reset();
         for i in 0..10 {
             slang_escape_analyze(i, 0); // all local
         }
@@ -131,7 +136,7 @@ mod tests {
 
     #[test]
     fn test_mixed_escape_kinds() {
-        reset();
+        let _g = reset();
         slang_escape_analyze(1, 0); // promoted
         slang_escape_analyze(2, 1); // not
         slang_escape_analyze(3, 0); // promoted
@@ -143,20 +148,20 @@ mod tests {
 
     #[test]
     fn test_empty_summary() {
-        reset();
+        let _g = reset();
         assert_eq!(slang_escape_summary(), 0);
     }
 
     #[test]
     fn test_clear_idempotent() {
-        reset();
+        let _g = reset();
         assert_eq!(slang_escape_clear(), 0);
         assert_eq!(slang_escape_clear(), 0);
     }
 
     #[test]
     fn test_large_batch() {
-        reset();
+        let _g = reset();
         for i in 0..100 {
             slang_escape_analyze(i, if i % 3 == 0 { 0 } else { 1 });
         }
@@ -166,7 +171,7 @@ mod tests {
 
     #[test]
     fn test_same_scope_multiple_allocs() {
-        reset();
+        let _g = reset();
         slang_escape_analyze(1, 0);
         slang_escape_analyze(1, 0);
         slang_escape_analyze(1, 1);
@@ -176,26 +181,26 @@ mod tests {
 
     #[test]
     fn test_negative_scope_id() {
-        reset();
+        let _g = reset();
         assert_eq!(slang_escape_analyze(-1, 0), 1);
         assert_eq!(slang_escape_summary(), 1);
     }
 
     #[test]
     fn test_unknown_escape_kind() {
-        reset();
+        let _g = reset();
         assert_eq!(slang_escape_analyze(1, 99), 0); // unknown = escapes
     }
 
     #[test]
     fn test_zero_scope() {
-        reset();
+        let _g = reset();
         assert_eq!(slang_escape_analyze(0, 0), 1);
     }
 
     #[test]
     fn test_promoted_after_clear() {
-        reset();
+        let _g = reset();
         slang_escape_analyze(1, 0);
         assert_eq!(slang_escape_stack_promoted(), 1);
         slang_escape_clear();
@@ -205,7 +210,7 @@ mod tests {
 
     #[test]
     fn test_all_escape_kinds() {
-        reset();
+        let _g = reset();
         for kind in 0..=4 {
             slang_escape_analyze(kind, kind);
         }
@@ -215,7 +220,7 @@ mod tests {
 
     #[test]
     fn test_summary_after_partial_clear() {
-        reset();
+        let _g = reset();
         slang_escape_analyze(1, 0);
         slang_escape_analyze(2, 0);
         slang_escape_clear();

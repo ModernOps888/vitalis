@@ -63,8 +63,8 @@ fn type_diagnostic(source: &str, filename: &str, e: &types::TypeError) -> Vitali
 #[derive(Parser)]
 #[command(
     name = "vtc",
-    version = "0.1.0",
-    about = "Vitalis Compiler — a language built for self-evolving AI",
+    version = env!("CARGO_PKG_VERSION"),
+    about = "Vitalis Compiler - a language built for self-evolving AI",
     long_about = "Vitalis is a systems language purpose-built for \
                   autonomous code evolution, structured memory, and capability-based safety."
 )]

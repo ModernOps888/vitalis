@@ -117,7 +117,7 @@ mod tests {
         slang_plugin_unload(id);
         assert_eq!(slang_plugin_hook_count(id), 0);
     }
-    #[test] fn test_count() { assert!(slang_plugin_count() >= 1); }
+    #[test] fn test_count() { slang_plugin_load(0); assert!(slang_plugin_count() >= 1); }
     #[test] fn test_invalid_state() { assert_eq!(slang_plugin_state(999), -1); }
     #[test] fn test_invalid_activate() { assert_eq!(slang_plugin_activate(999), -1); }
     #[test] fn test_invalid_unload() { assert_eq!(slang_plugin_unload(999), -1); }

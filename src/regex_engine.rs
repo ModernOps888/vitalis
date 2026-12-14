@@ -840,14 +840,23 @@ fn regex_split(pattern: &str, input: &str) -> Result<Vec<String>, String> {
 
 // ─── FFI Layer ──────────────────────────────────────────────────────
 
+unsafe fn cstr_or_empty<'a>(ptr: *const c_char) -> &'a str {
+    if ptr.is_null() {
+        return "";
+    }
+    unsafe { CStr::from_ptr(ptr) }.to_str().unwrap_or("")
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_regex_is_match(pattern: *const c_char, input: *const c_char) -> i64 {
-    let pattern = unsafe { CStr::from_ptr(pattern) }.to_str().unwrap_or("");
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    match regex_is_match(pattern, input) {
-        Ok(true) => 1,
-        _ => 0,
-    }
+    std::panic::catch_unwind(|| {
+        let pattern = unsafe { cstr_or_empty(pattern) };
+        let input = unsafe { cstr_or_empty(input) };
+        match regex_is_match(pattern, input) {
+            Ok(true) => 1,
+            _ => 0,
+        }
+    }).unwrap_or(0)
 }
 
 #[unsafe(no_mangle)]
@@ -855,13 +864,15 @@ pub extern "C" fn vitalis_regex_find_first(
     pattern: *const c_char,
     input: *const c_char,
 ) -> *mut c_char {
-    let pattern = unsafe { CStr::from_ptr(pattern) }.to_str().unwrap_or("");
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let result = match regex_find(pattern, input) {
-        Ok(Some((s, e))) => format!("{}:{}", s, e),
-        _ => String::new(),
-    };
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let pattern = unsafe { cstr_or_empty(pattern) };
+        let input = unsafe { cstr_or_empty(input) };
+        let result = match regex_find(pattern, input) {
+            Ok(Some((s, e))) => format!("{}:{}", s, e),
+            _ => String::new(),
+        };
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
@@ -869,16 +880,18 @@ pub extern "C" fn vitalis_regex_find_all_matches(
     pattern: *const c_char,
     input: *const c_char,
 ) -> *mut c_char {
-    let pattern = unsafe { CStr::from_ptr(pattern) }.to_str().unwrap_or("");
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let result = match regex_find_all(pattern, input) {
-        Ok(matches) => {
-            let parts: Vec<String> = matches.iter().map(|(s, e)| format!("{}:{}", s, e)).collect();
-            parts.join(",")
-        }
-        _ => String::new(),
-    };
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let pattern = unsafe { cstr_or_empty(pattern) };
+        let input = unsafe { cstr_or_empty(input) };
+        let result = match regex_find_all(pattern, input) {
+            Ok(matches) => {
+                let parts: Vec<String> = matches.iter().map(|(s, e)| format!("{}:{}", s, e)).collect();
+                parts.join(",")
+            }
+            _ => String::new(),
+        };
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
@@ -886,19 +899,21 @@ pub extern "C" fn vitalis_regex_captures_first(
     pattern: *const c_char,
     input: *const c_char,
 ) -> *mut c_char {
-    let pattern = unsafe { CStr::from_ptr(pattern) }.to_str().unwrap_or("");
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let result = match regex_captures(pattern, input) {
-        Ok(groups) => {
-            let parts: Vec<String> = groups
-                .iter()
-                .map(|opt| opt.as_deref().unwrap_or("").to_string())
-                .collect();
-            parts.join("\t")
-        }
-        _ => String::new(),
-    };
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let pattern = unsafe { cstr_or_empty(pattern) };
+        let input = unsafe { cstr_or_empty(input) };
+        let result = match regex_captures(pattern, input) {
+            Ok(groups) => {
+                let parts: Vec<String> = groups
+                    .iter()
+                    .map(|opt| opt.as_deref().unwrap_or("").to_string())
+                    .collect();
+                parts.join("\t")
+            }
+            _ => String::new(),
+        };
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
@@ -907,11 +922,13 @@ pub extern "C" fn vitalis_regex_replace_first(
     input: *const c_char,
     replacement: *const c_char,
 ) -> *mut c_char {
-    let pattern = unsafe { CStr::from_ptr(pattern) }.to_str().unwrap_or("");
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let replacement = unsafe { CStr::from_ptr(replacement) }.to_str().unwrap_or("");
-    let result = regex_replace(pattern, input, replacement).unwrap_or_default();
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let pattern = unsafe { cstr_or_empty(pattern) };
+        let input = unsafe { cstr_or_empty(input) };
+        let replacement = unsafe { cstr_or_empty(replacement) };
+        let result = regex_replace(pattern, input, replacement).unwrap_or_default();
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
@@ -920,11 +937,13 @@ pub extern "C" fn vitalis_regex_replace_all_matches(
     input: *const c_char,
     replacement: *const c_char,
 ) -> *mut c_char {
-    let pattern = unsafe { CStr::from_ptr(pattern) }.to_str().unwrap_or("");
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let replacement = unsafe { CStr::from_ptr(replacement) }.to_str().unwrap_or("");
-    let result = regex_replace_all(pattern, input, replacement).unwrap_or_default();
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let pattern = unsafe { cstr_or_empty(pattern) };
+        let input = unsafe { cstr_or_empty(input) };
+        let replacement = unsafe { cstr_or_empty(replacement) };
+        let result = regex_replace_all(pattern, input, replacement).unwrap_or_default();
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 #[unsafe(no_mangle)]
@@ -932,13 +951,15 @@ pub extern "C" fn vitalis_regex_split_by(
     pattern: *const c_char,
     input: *const c_char,
 ) -> *mut c_char {
-    let pattern = unsafe { CStr::from_ptr(pattern) }.to_str().unwrap_or("");
-    let input = unsafe { CStr::from_ptr(input) }.to_str().unwrap_or("");
-    let result = match regex_split(pattern, input) {
-        Ok(parts) => parts.join("\t"),
-        _ => String::new(),
-    };
-    CString::new(result).unwrap().into_raw()
+    std::panic::catch_unwind(|| {
+        let pattern = unsafe { cstr_or_empty(pattern) };
+        let input = unsafe { cstr_or_empty(input) };
+        let result = match regex_split(pattern, input) {
+            Ok(parts) => parts.join("\t"),
+            _ => String::new(),
+        };
+        CString::new(result).unwrap_or_default().into_raw()
+    }).unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 // ─── Tests ──────────────────────────────────────────────────────────

@@ -855,7 +855,7 @@ Completed milestones are marked with âœ…, in-progress with ðŸ”„, and p
 > every capability from v23-v59. The compiler that writes itself using the AI, types,
 > proofs, and optimization it spent 60 versions building.
 >
-> **Implementation**: Forked `C:\Vitalis-OSS` (v59 frozen backup) â†’ `C:\Vitalis-V60` (active development).
+> **Implementation**: Forked `v59` baseline to `v60` active self-hosting development (`vitalis/`).
 > The v60 bootstrap infrastructure enables Vitalis to compile `.sl` source through its own
 > compiler pipeline â€” the Rust compiler acts as Stage 0, which compiles Stage 1 `.sl` code,
 > and Stage 1 can then compile itself (Stage 2 fixpoint). The meta-compiler adds

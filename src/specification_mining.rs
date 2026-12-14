@@ -107,11 +107,13 @@ impl InvariantMiner {
 
         // Relational mining from snapshots
         if !self.pair_traces.is_empty() {
-            let vars: Vec<String> = self.pair_traces[0].keys().cloned().collect();
+            let mut vars: Vec<String> = self.pair_traces[0].keys().cloned().collect();
+            vars.sort();
             for i in 0..vars.len() {
                 for j in (i + 1)..vars.len() {
                     let (x, y) = (&vars[i], &vars[j]);
                     self.try_mine_ordering(x, y, &mut invariants);
+                    self.try_mine_ordering(y, x, &mut invariants);
                     self.try_mine_linear(x, y, &mut invariants);
                 }
             }
