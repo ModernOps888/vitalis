@@ -11,7 +11,7 @@
 
 [![Rust](https://img.shields.io/badge/Rust-Edition_2024-b7410e?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Tests](https://img.shields.io/badge/Tests-7%2C424_Passing-00c853?style=for-the-badge&logo=checkmarx&logoColor=white)](#-test-suite)
-[![LOC](https://img.shields.io/badge/LOC-214%2C000+-blue?style=for-the-badge&logo=slickpic&logoColor=white)](#-architecture)
+[![LOC](https://img.shields.io/badge/LOC-189%2C000+-blue?style=for-the-badge&logo=slickpic&logoColor=white)](#-architecture)
 [![License](https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-yellow?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](LICENSE-MIT)
 [![Modules](https://img.shields.io/badge/Modules-450_Lib_/_455_Files-purple?style=for-the-badge&logo=v&logoColor=white)](#-architecture)
 
@@ -47,7 +47,7 @@ self-modifying programs, genetic code evolution, and real-time fitness tracking.
 </td>
 <td width="20%" align="center">
 
-**214,000+**<br>
+**189,000+**<br>
 <sub>Lines of Rust</sub>
 
 </td>
@@ -417,8 +417,8 @@ cd vitalis
 # Build compiler + DLL
 cargo build
 
-# Run all 7,424 unit tests
-cargo test
+# Run all 7,424 unit tests (single-threaded, matching CI)
+cargo test -- --test-threads=1
 
 # Compile and run a .sl file
 cargo run -- run examples/hello.sl
@@ -433,7 +433,7 @@ cargo run -- build examples/hello.sl --target aarch64-unknown-linux-gnu
 cargo run -- targets
 
 # Run bootstrap pipeline
-cargo run -- bootstrap examples/hello.sl
+cargo run -- bootstrap
 ```
 
 ### Hello World
@@ -1000,7 +1000,7 @@ flowchart TB
 7,424 unit tests across every compiler stage and subsystem (v1333.1.1):
 
 ```
-$ cargo test
+$ cargo test -- --test-threads=1
 test result: ok. 7424 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 ```
 
@@ -1542,8 +1542,17 @@ timeline
         : Neural compilation pipeline (neural register allocation, scheduling)
         : Structural scaffolds for consciousness, AGI, and meta-cognition research
         : Post-singularity naming conventions (these modules are experimental placeholders)
-        : 7,424 tests passing · 450 library modules (455 files) · 214,000+ LOC
+        : 7,424 tests passing · 450 library modules (455 files) · 189,000+ LOC
 ```
+
+<br>
+
+## Known Limitations
+
+- **Experimental Research Compiler**: Vitalis is an experimental compiler and language research platform, not a production-hardened replacement for mature toolchains such as `rustc`, LLVM, or GCC. APIs, syntax, and IR internals may change without backwards-compatibility guarantees.
+- **Cranelift JIT/AOT Backend Scope**: Native code generation uses Cranelift (`0.116`) for fast compilation rather than LLVM-grade whole-program optimization. Execution is primarily verified on `x86_64` hosts; AArch64/RISC-V cross-compilation, WASM AOT, and self-hosted bootstrap stages remain experimental.
+- **Research Scaffold Modules**: While the core compiler pipeline (`lexer`, `parser`, `types`, `ir`, `codegen`, `aot`, `bridge`, `vtc` CLI) compiles and executes `.sl` programs natively, many later-era modules (v601+ cognitive, neuromorphic, and meta-cognition abstractions) are exploratory research prototypes and structural scaffolds rather than production libraries.
+- **Single-Threaded Test Execution**: Several stateful research modules store state in process-global mutexes. Run the full test suite with `cargo test -- --test-threads=1` (matching `.github/workflows/ci.yml`) to avoid cross-test state contention under parallel test threads.
 
 <br>
 
