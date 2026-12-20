@@ -92,7 +92,7 @@ mod tests {
         assert_eq!(slang_cqrs_query(10000), i64::MAX / 2);
     }
     #[test] fn test_many_commands() {
-        for i in 0..50 { slang_cqrs_command(11000, 1); }
+        for _i in 0..50 { slang_cqrs_command(11000, 1); }
         assert_eq!(slang_cqrs_query(11000), 50);
     }
     #[test] fn test_query_idempotent() {

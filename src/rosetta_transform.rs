@@ -14,7 +14,7 @@ pub struct RosettaTransform;
 impl RosettaTransform {
     pub fn to_unified(source: &str, lang: &str) -> String { let mut s = STATE.lock().unwrap(); let ir = format!("unified({}:{})", lang, source); s.transforms.push((source.to_string(), ir.clone())); ir }
     pub fn from_unified(ir: &str, target_lang: &str) -> String { let mut s = STATE.lock().unwrap(); let result = format!("{}:{}", target_lang, ir); s.transforms.push((ir.to_string(), result.clone())); result }
-    pub fn roundtrip(source: &str, lang: &str) -> f64 { let mut s = STATE.lock().unwrap(); s.roundtrips += 1; s.fidelity = 0.95; 0.95 }
+    pub fn roundtrip(_source: &str, _lang: &str) -> f64 { let mut s = STATE.lock().unwrap(); s.roundtrips += 1; s.fidelity = 0.95; 0.95 }
     pub fn transform_count() -> usize { STATE.lock().unwrap().transforms.len() }
     pub fn roundtrips() -> u64 { STATE.lock().unwrap().roundtrips }
     pub fn fidelity() -> f64 { STATE.lock().unwrap().fidelity }

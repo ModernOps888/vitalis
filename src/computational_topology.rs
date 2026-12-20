@@ -64,7 +64,7 @@ mod tests {
     use super::*;
     #[test] fn test_add() { ComputationalTopology::reset(); assert_eq!(ComputationalTopology::add_simplex(&[0]), 1); }
     #[test] fn test_euler() { ComputationalTopology::reset(); ComputationalTopology::add_simplex(&[0]); ComputationalTopology::add_simplex(&[1]); ComputationalTopology::add_simplex(&[0, 1]); let e = ComputationalTopology::compute_euler(); assert_eq!(e, 1); }
-    #[test] fn test_holes() { ComputationalTopology::reset(); ComputationalTopology::compute_euler(); let h = ComputationalTopology::detect_holes(); assert!(h >= 0); }
+    #[test] fn test_holes() { ComputationalTopology::reset(); ComputationalTopology::compute_euler(); let h = ComputationalTopology::detect_holes(); assert_eq!(h, 2); }
     #[test] fn test_components() { ComputationalTopology::reset(); ComputationalTopology::add_simplex(&[0]); ComputationalTopology::add_simplex(&[1]); assert!(ComputationalTopology::connected_components() >= 2); }
     #[test] fn test_simplex_count() { ComputationalTopology::reset(); ComputationalTopology::add_simplex(&[0]); ComputationalTopology::add_simplex(&[1]); assert_eq!(ComputationalTopology::simplex_count(), 2); }
     #[test] fn test_empty_euler() { ComputationalTopology::reset(); assert_eq!(ComputationalTopology::compute_euler(), 0); }

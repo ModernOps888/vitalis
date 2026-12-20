@@ -4,7 +4,7 @@
 //! with stage execution, rollback tracking, and status monitoring.
 
 use std::sync::{LazyLock, Mutex};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 static STATE: LazyLock<Mutex<DeployPipeline>> = LazyLock::new(|| Mutex::new(DeployPipeline::new()));
 

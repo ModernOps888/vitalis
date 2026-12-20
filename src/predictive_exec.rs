@@ -486,7 +486,7 @@ mod tests {
         exec.process_call("a");
         exec.process_call("c"); // unexpected after 'a' (break pattern)
         // Errors accumulate when patterns break
-        assert!(exec.error_count() >= 0);
+        assert_eq!(exec.error_count(), 1);
     }
 
     #[test]

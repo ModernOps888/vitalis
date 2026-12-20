@@ -200,6 +200,8 @@ pub struct TypeChecker {
     struct_defs: HashMap<String, Vec<(String, Type)>>,
     /// Enum definitions: name -> variants
     enum_defs: HashMap<String, Vec<(String, Vec<Type>)>>,
+    /// Type alias definitions: alias -> resolved Type
+    type_aliases: HashMap<String, Type>,
     /// Function signatures for forward references
     fn_sigs: HashMap<String, (Vec<Type>, Type)>,
     /// v132: Hindley-Milner inference engine for Var resolution
@@ -216,6 +218,7 @@ impl TypeChecker {
             next_var: 0,
             struct_defs: HashMap::new(),
             enum_defs: HashMap::new(),
+            type_aliases: HashMap::new(),
             fn_sigs: HashMap::new(),
             infer_engine: crate::type_inference::InferEngine::new(),
             trait_dispatcher: crate::trait_dispatch::TraitDispatcher::new(),
@@ -349,6 +352,10 @@ impl TypeChecker {
                 }).collect();
                 self.trait_dispatcher.register_trait(&t.name, methods);
             }
+            TopLevel::TypeAlias(ta) => {
+                let resolved = self.resolve_type_expr(&ta.ty);
+                self.type_aliases.insert(ta.name.clone(), resolved);
+            }
             _ => {}
         }
     }
@@ -356,17 +363,22 @@ impl TypeChecker {
     // ── Resolve AST TypeExpr → internal Type ────────────────────────
     pub fn resolve_type_expr(&mut self, texpr: &TypeExpr) -> Type {
         match texpr {
-            TypeExpr::Named(name, _) => match name.as_str() {
-                "i32" => Type::I32,
-                "i64" => Type::I64,
-                "f32" => Type::F32,
-                "f64" => Type::F64,
-                "bool" => Type::Bool,
-                "str" => Type::Str,
-                "void" => Type::Void,
-                "never" => Type::Never,
-                _ => Type::Named(name.clone()),
-            },
+            TypeExpr::Named(name, _) => {
+                if let Some(aliased) = self.type_aliases.get(name) {
+                    return aliased.clone();
+                }
+                match name.as_str() {
+                    "i32" => Type::I32,
+                    "i64" => Type::I64,
+                    "f32" => Type::F32,
+                    "f64" => Type::F64,
+                    "bool" => Type::Bool,
+                    "str" => Type::Str,
+                    "void" => Type::Void,
+                    "never" => Type::Never,
+                    _ => Type::Named(name.clone()),
+                }
+            }
             TypeExpr::Generic { name, args, span } => {
                 let resolved: Vec<Type> = args.iter().map(|a| self.resolve_type_expr(a)).collect();
                 match name.as_str() {
@@ -433,6 +445,10 @@ impl TypeChecker {
                 for method in &imp.methods {
                     self.check_function(method);
                 }
+            }
+            TopLevel::TypeAlias(ta) => {
+                let resolved = self.resolve_type_expr(&ta.ty);
+                self.type_aliases.insert(ta.name.clone(), resolved);
             }
             _ => {}
         }

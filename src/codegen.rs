@@ -204,28 +204,40 @@ extern "C" fn slang_array_set_f64(data_ptr: *mut u8, index: i64, value: f64) {
 
 // ── v18: Collection Methods ────────────────────────────────────────────
 
-/// Push element to array → returns new array pointer (may reallocate)
+/// Push element to array -> returns new array pointer (copy-on-write, preserves aliased input)
 extern "C" fn slang_array_push(data_ptr: *mut u8, value: i64) -> *mut u8 {
     if data_ptr.is_null() { return std::ptr::null_mut(); }
-    let old_len = unsafe { *(data_ptr.sub(8) as *const i64) } as usize;
-    let new_len = old_len + 1;
+    let raw_len = unsafe { *(data_ptr.sub(8) as *const i64) };
+    if raw_len < 0 { return data_ptr; }
+    let old_len = raw_len as usize;
+    let new_len = match old_len.checked_add(1) {
+        Some(n) => n,
+        None => return data_ptr,
+    };
     let stride = 8usize; // i64 elements
-    let old_alloc_size = 8 + old_len * stride;
-    let new_alloc_size = 8 + new_len * stride;
-    let layout = unsafe { std::alloc::Layout::from_size_align_unchecked(new_alloc_size, 8) };
+    let copy_bytes = match old_len.checked_mul(stride) {
+        Some(b) => b,
+        None => return data_ptr,
+    };
+    let new_alloc_size = match new_len.checked_mul(stride).and_then(|b| b.checked_add(8)) {
+        Some(s) => s,
+        None => return data_ptr,
+    };
+    let layout = match std::alloc::Layout::from_size_align(new_alloc_size, 8) {
+        Ok(l) => l,
+        Err(_) => return data_ptr,
+    };
     let raw = unsafe { std::alloc::alloc(layout) };
     if raw.is_null() { return data_ptr; }
     let data = unsafe { raw.add(8) };
     unsafe { *(raw as *mut i64) = new_len as i64; }
-    // Copy old data
-    unsafe { std::ptr::copy_nonoverlapping(data_ptr, data, old_len * stride); }
+    // Copy old data without freeing the input buffer (preserves aliased bindings
+    // and avoids layout-mismatch UB when combined with slang_array_pop).
+    if copy_bytes > 0 {
+        unsafe { std::ptr::copy_nonoverlapping(data_ptr, data, copy_bytes); }
+    }
     // Write new element
     unsafe { *(data as *mut i64).add(old_len) = value; }
-    // Free old allocation
-    if old_alloc_size > 0 {
-        let old_layout = unsafe { std::alloc::Layout::from_size_align_unchecked(old_alloc_size, 8) };
-        unsafe { std::alloc::dealloc(data_ptr.sub(8), old_layout); }
-    }
     data
 }
 
@@ -10070,7 +10082,7 @@ impl JitCompiler {
         })?;
 
         let code_ptr = self.module.get_finalized_function(*main_id);
-        let main_fn: fn() -> i64 = unsafe { std::mem::transmute(code_ptr) };
+        let main_fn: extern "C" fn() -> i64 = unsafe { std::mem::transmute(code_ptr) };
         Ok(main_fn())
     }
 
@@ -10081,7 +10093,7 @@ impl JitCompiler {
         })?;
 
         let code_ptr = self.module.get_finalized_function(*func_id);
-        let func: fn() -> i64 = unsafe { std::mem::transmute(code_ptr) };
+        let func: extern "C" fn() -> i64 = unsafe { std::mem::transmute(code_ptr) };
         Ok(func())
     }
 }
@@ -10092,8 +10104,10 @@ impl JitCompiler {
 use crate::incremental::ContentHash;
 use std::sync::LazyLock;
 
-/// Cached JIT result: compiled source hash → main() return value.
-static JIT_RESULT_CACHE: LazyLock<Mutex<HashMap<u64, i64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Cached optimized IR: compiled source hash -> optimized IrModule.
+/// Never memoizes main() return values so side effects and nondeterministic calls
+/// (such as rand_i64, println, file/HTTP I/O) always execute fresh.
+static JIT_RESULT_CACHE: LazyLock<Mutex<HashMap<u64, ir::IrModule>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Compilation metrics for profiling and diagnostics.
 static COMPILE_METRICS: Mutex<CompileMetrics> = Mutex::new(CompileMetrics::new_const());
@@ -10176,24 +10190,72 @@ pub fn reset_runtime_arenas() {
 }
 
 /// Compile source code and JIT-execute the main function.
-/// Uses a content-hash cache to skip recompilation of identical source.
+/// Uses a content-hash IR cache to skip re-parsing, type checking, and IR
+/// lowering/optimization for identical source, while always executing main()
+/// fresh so side effects and nondeterministic calls are never memoized.
 pub fn compile_and_run(source: &str) -> Result<i64, String> {
+    use std::time::Instant;
     let hash = ContentHash::from_source(source).value();
 
-    // Check cache
-    if let Some(&cached) = JIT_RESULT_CACHE.lock().unwrap().get(&hash) {
+    // Check IR cache (clones IrModule out of lock to allow re-entrant calls)
+    let cached_ir = JIT_RESULT_CACHE.lock().unwrap().get(&hash).cloned();
+    if let Some(ir_module) = cached_ir {
         COMPILE_METRICS.lock().unwrap().cache_hits += 1;
-        return Ok(cached);
+        let t3 = Instant::now();
+        let mut jit = JitCompiler::new().map_err(|e| e.to_string())?;
+        jit.compile(&ir_module).map_err(|e| e.to_string())?;
+        let jit_ns = t3.elapsed().as_nanos() as u64;
+        {
+            let mut m = COMPILE_METRICS.lock().unwrap();
+            m.total_compilations += 1;
+            m.total_jit_ns += jit_ns;
+        }
+        return jit.run_main().map_err(|e| e.to_string());
     }
 
-    // Cache miss — full compilation
-    let result = compile_and_run_nocache(source)?;
+    // Cache miss: full parse, typecheck, IR lower, optimize, and JIT execution
+    let t0 = Instant::now();
+    let (program, parse_errors) = crate::parser::parse(source);
+    if !parse_errors.is_empty() {
+        return Err(format!(
+            "Parse errors:\n{}",
+            parse_errors.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n")
+        ));
+    }
+    let parse_ns = t0.elapsed().as_nanos() as u64;
 
-    // Store in cache
-    JIT_RESULT_CACHE.lock().unwrap().insert(hash, result);
-    COMPILE_METRICS.lock().unwrap().cache_misses += 1;
+    let t1 = Instant::now();
+    let type_errors = crate::types::TypeChecker::new().check(&program);
+    if !type_errors.is_empty() {
+        eprintln!(
+            "Type warnings:\n{}",
+            type_errors.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n")
+        );
+    }
+    let tc_ns = t1.elapsed().as_nanos() as u64;
 
-    Ok(result)
+    let t2 = Instant::now();
+    let mut ir_module = crate::ir::IrBuilder::new().build(&program);
+    crate::optimizer::optimize_ir(&mut ir_module);
+    let ir_ns = t2.elapsed().as_nanos() as u64;
+
+    let t3 = Instant::now();
+    let mut jit = JitCompiler::new().map_err(|e| e.to_string())?;
+    jit.compile(&ir_module).map_err(|e| e.to_string())?;
+    let jit_ns = t3.elapsed().as_nanos() as u64;
+
+    JIT_RESULT_CACHE.lock().unwrap().insert(hash, ir_module);
+    {
+        let mut m = COMPILE_METRICS.lock().unwrap();
+        m.cache_misses += 1;
+        m.total_compilations += 1;
+        m.total_parse_ns += parse_ns;
+        m.total_typecheck_ns += tc_ns;
+        m.total_ir_ns += ir_ns;
+        m.total_jit_ns += jit_ns;
+    }
+
+    jit.run_main().map_err(|e| e.to_string())
 }
 
 /// Compile and execute without caching (always fresh JIT).
@@ -14998,7 +15060,7 @@ fn main() -> i64 {
 
     #[test]
     fn test_v184_task_steal() {
-        let id = slang_task_submit(5);
+        let _id = slang_task_submit(5);
         let stolen = slang_task_steal();
         assert!(stolen > 0);
     }
@@ -15362,6 +15424,55 @@ fn main() -> i64 {
         for name in neuro_names {
             assert!(builtins.iter().any(|b| b.name == name), "Missing builtin: {}", name);
         }
+    }
+
+    #[test]
+    fn test_slang_array_push_preserves_aliased_and_popped() {
+        // Verify slang_array_push preserves original aliased buffer and stays safe after pop
+        let arr = slang_array_alloc(3, 8);
+        slang_array_set_i64(arr, 0, 10);
+        slang_array_set_i64(arr, 1, 20);
+        slang_array_set_i64(arr, 2, 30);
+
+        let pushed = slang_array_push(arr, 40);
+        assert_eq!(slang_array_len(pushed), 4);
+        assert_eq!(slang_array_get_i64(pushed, 3), 40);
+        // Original aliased buffer must remain readable and unchanged
+        assert_eq!(slang_array_len(arr), 3);
+        assert_eq!(slang_array_get_i64(arr, 1), 20);
+        assert_eq!(slang_array_contains(arr, 20), 1);
+
+        // Pop then push must not hit layout-mismatch UB
+        let popped = slang_array_pop(arr);
+        assert_eq!(popped, 30);
+        assert_eq!(slang_array_len(arr), 2);
+        let pushed_after_pop = slang_array_push(arr, 99);
+        assert_eq!(slang_array_len(pushed_after_pop), 3);
+        assert_eq!(slang_array_get_i64(pushed_after_pop, 2), 99);
+    }
+
+    #[test]
+    fn test_jit_cache_does_not_memoize_nondeterministic_results() {
+        let _guard = CACHE_TEST_LOCK.lock().unwrap();
+        clear_compile_cache();
+        let src = "fn main() -> i64 { rand_i64() }";
+        let mut results = std::collections::HashSet::new();
+        for _ in 0..5 {
+            results.insert(compile_and_run(src).unwrap());
+        }
+        assert!(results.len() > 1, "expected fresh rand_i64() results across calls, got {:?}", results);
+        let m = compile_metrics();
+        assert!(m.cache_hits >= 4, "expected IR cache hits, got {}", m.cache_hits);
+    }
+
+    #[test]
+    fn test_shipped_examples_constants_traits_error_handling() {
+        let constants_src = include_str!("../examples/constants.sl");
+        let traits_src = include_str!("../examples/traits.sl");
+        let err_src = include_str!("../examples/error_handling.sl");
+        assert_eq!(compile_and_run_nocache(constants_src).unwrap(), 150);
+        assert_eq!(compile_and_run_nocache(traits_src).unwrap(), 94);
+        assert_eq!(compile_and_run_nocache(err_src).unwrap(), 19);
     }
 
 }

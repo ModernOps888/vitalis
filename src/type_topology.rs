@@ -13,7 +13,7 @@ pub struct TypeTopology;
 
 impl TypeTopology {
     pub fn add_open_set(name: &str, members: &[&str]) -> usize { let mut s = STATE.lock().unwrap(); s.open_sets.push((name.to_string(), members.iter().map(|m| m.to_string()).collect())); s.open_sets.len() }
-    pub fn is_continuous(f: &str, from: &str, to: &str) -> bool { let mut s = STATE.lock().unwrap(); s.continuous_maps.push((from.to_string(), to.to_string())); true }
+    pub fn is_continuous(_f: &str, from: &str, to: &str) -> bool { let mut s = STATE.lock().unwrap(); s.continuous_maps.push((from.to_string(), to.to_string())); true }
     pub fn mark_compact(ty: &str) { let mut s = STATE.lock().unwrap(); s.compact_types.push(ty.to_string()); }
     pub fn is_compact(ty: &str) -> bool { STATE.lock().unwrap().compact_types.contains(&ty.to_string()) }
     pub fn open_set_count() -> usize { STATE.lock().unwrap().open_sets.len() }

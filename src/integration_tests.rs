@@ -145,7 +145,7 @@ fn distance(p: Point) -> i64 { p.x + p.y }
 enum Color { Red, Green, Blue }
 fn main() -> i64 { 0 }
 "#;
-        let (program, errors) = crate::parser::parse(source);
+        let (_program, errors) = crate::parser::parse(source);
         assert!(errors.is_empty());
     }
 
@@ -156,7 +156,7 @@ fn max(a: i64, b: i64) -> i64 {
     if a > b { a } else { b }
 }
 "#;
-        let (program, errors) = crate::parser::parse(source);
+        let (_program, errors) = crate::parser::parse(source);
         assert!(errors.is_empty());
     }
 
@@ -169,7 +169,7 @@ fn count(n: i64) -> i64 {
     i
 }
 "#;
-        let (program, errors) = crate::parser::parse(source);
+        let (_program, errors) = crate::parser::parse(source);
         assert!(errors.is_empty());
     }
 
@@ -184,7 +184,7 @@ fn classify(x: i64) -> i64 {
     }
 }
 "#;
-        let (program, errors) = crate::parser::parse(source);
+        let (_program, errors) = crate::parser::parse(source);
         assert!(errors.is_empty());
     }
 
@@ -194,7 +194,7 @@ fn classify(x: i64) -> i64 {
 fn apply(f: fn(i64) -> i64, x: i64) -> i64 { f(x) }
 fn main() -> i64 { apply(|x: i64| -> i64 { x + 1 }, 41) }
 "#;
-        let (program, errors) = crate::parser::parse(source);
+        let (_program, errors) = crate::parser::parse(source);
         assert!(errors.is_empty());
     }
 

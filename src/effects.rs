@@ -884,7 +884,7 @@ mod tests {
         // So we check after manual registration
         let check_result = checker.check(&program);
         // my_print is registered with IO, so calling println should be ok
-        let my_print_errors: Vec<_> = check_result.iter()
+        let _my_print_errors: Vec<_> = check_result.iter()
             .filter(|e| e.function == "my_print" && e.kind == EffectErrorKind::InsufficientCapability)
             .filter(|e| e.callee.as_deref() == Some("println"))
             .collect();

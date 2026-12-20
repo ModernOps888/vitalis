@@ -27,7 +27,7 @@ impl HybridRuntime {
     pub fn quantum_sample(n: u32) -> Vec<f64> {
         let mut s = STATE.lock().unwrap();
         s.quantum_samples += n as u64;
-        (0..n).map(|i| ((i as f64 * 0.618) % 1.0)).collect()
+        (0..n).map(|i| (i as f64 * 0.618) % 1.0).collect()
     }
 
     pub fn hybrid_call(name: &str) -> f64 {

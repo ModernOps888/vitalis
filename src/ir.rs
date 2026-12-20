@@ -227,7 +227,7 @@ impl fmt::Display for IrFunction {
 }
 
 // ─── Module IR ──────────────────────────────────────────────────────────
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct IrModule {
     pub functions: Vec<IrFunction>,
     pub string_constants: Vec<String>,
@@ -260,18 +260,24 @@ pub struct IrBuilder {
     value_types: HashMap<Value, IrType>,
     /// Type of each mutable variable (for correct Load type on Ident)
     mutable_var_types: HashMap<String, IrType>,
-    /// v18: Struct field layouts: struct_name → [(field_name, index)]
+    /// v18: Struct field layouts: struct_name -> [field_name]
     struct_defs: HashMap<String, Vec<String>>,
-    /// Method registry: type_name → { method_name → mangled_name }
+    /// Struct field types: struct_name -> [(field_name, IrType)]
+    struct_field_types: HashMap<String, Vec<(String, IrType)>>,
+    /// Top-level const definitions: const_name -> value AST expression
+    const_defs: HashMap<String, ast::Expr>,
+    /// Method registry: type_name -> { method_name -> mangled_name }
     method_registry: HashMap<String, HashMap<String, String>>,
-    /// Enum definitions: enum_name → [(variant_name, field_count)]
+    /// Enum definitions: enum_name -> [(variant_name, field_count)]
     enum_defs: HashMap<String, Vec<(String, usize)>>,
-    /// Type aliases: alias_name → resolved IrType
+    /// Type aliases: alias_name -> resolved IrType
     type_aliases: HashMap<String, IrType>,
     /// v18: Tracks which struct type each variable holds (for method dispatch)
     var_struct_types: HashMap<String, String>,
     /// v18: Loop context stack: (continue_bb, break_bb) for break/continue
     loop_stack: Vec<(BlockId, BlockId)>,
+    /// Active try/catch target stack: catch_bb for early jump on throw
+    try_catch_stack: Vec<BlockId>,
     /// Module prefix stack for name mangling (e.g. ["math"] → "math_")
     module_prefix: Vec<String>,
     /// v106: Closure variable bindings: var_name → (lambda_fn_name, capture_values)
@@ -313,11 +319,14 @@ impl IrBuilder {
             value_types: HashMap::new(),
             mutable_var_types: HashMap::new(),
             struct_defs: HashMap::new(),
+            struct_field_types: HashMap::new(),
+            const_defs: HashMap::new(),
             method_registry: HashMap::new(),
             enum_defs: HashMap::new(),
             type_aliases: HashMap::new(),
             var_struct_types: HashMap::new(),
             loop_stack: Vec::new(),
+            try_catch_stack: Vec::new(),
             module_prefix: Vec::new(),
             closure_info: HashMap::new(),
             last_closure_info: None,
@@ -375,6 +384,12 @@ impl IrBuilder {
 
     // ── Public Entry Point ──────────────────────────────────────────
     pub fn build(mut self, program: &ast::Program) -> IrModule {
+        // Pre-pass: collect type aliases and const definitions so function
+        // signatures and struct fields can resolve aliased types regardless of order
+        for item in &program.items {
+            self.collect_type_aliases_and_consts(item);
+        }
+
         // First pass: collect function signatures + struct defs
         for item in &program.items {
             self.collect_fn_sig(item);
@@ -386,6 +401,25 @@ impl IrBuilder {
         }
 
         self.module
+    }
+
+    fn collect_type_aliases_and_consts(&mut self, item: &ast::TopLevel) {
+        match item {
+            ast::TopLevel::TypeAlias(ta) => {
+                let ir_ty = self.type_expr_to_ir(&ta.ty);
+                self.type_aliases.insert(ta.name.clone(), ir_ty);
+            }
+            ast::TopLevel::Const(c) => {
+                self.const_defs.insert(c.name.clone(), c.value.clone());
+            }
+            ast::TopLevel::Annotated { item, .. } => self.collect_type_aliases_and_consts(item),
+            ast::TopLevel::Module(m) => {
+                for sub in &m.items {
+                    self.collect_type_aliases_and_consts(sub);
+                }
+            }
+            _ => {}
+        }
     }
 
     /// Compute the mangled function name with module prefix.
@@ -410,9 +444,13 @@ impl IrBuilder {
                 self.fn_sigs.insert(mangled, (params, ret));
             }
             ast::TopLevel::Struct(s) => {
-                // Record struct field layout: name → [field_names in order]
+                // Record struct field layout and field IR types
                 let field_names: Vec<String> = s.fields.iter().map(|f| f.name.clone()).collect();
+                let field_types: Vec<(String, IrType)> = s.fields.iter()
+                    .map(|f| (f.name.clone(), self.type_expr_to_ir(&f.ty)))
+                    .collect();
                 self.struct_defs.insert(s.name.clone(), field_names);
+                self.struct_field_types.insert(s.name.clone(), field_types);
             }
             ast::TopLevel::Impl(imp) => {
                 // Collect impl method signatures as TypeName_method
@@ -453,16 +491,21 @@ impl IrBuilder {
 
     fn type_expr_to_ir(&self, texpr: &ast::TypeExpr) -> IrType {
         match texpr {
-            ast::TypeExpr::Named(name, _) => match name.as_str() {
-                "i32" => IrType::I32,
-                "i64" => IrType::I64,
-                "f32" => IrType::F32,
-                "f64" => IrType::F64,
-                "bool" => IrType::Bool,
-                "str" => IrType::Ptr,
-                "void" => IrType::Void,
-                _ => IrType::Ptr,
-            },
+            ast::TypeExpr::Named(name, _) => {
+                if let Some(aliased) = self.type_aliases.get(name) {
+                    return aliased.clone();
+                }
+                match name.as_str() {
+                    "i32" => IrType::I32,
+                    "i64" => IrType::I64,
+                    "f32" => IrType::F32,
+                    "f64" => IrType::F64,
+                    "bool" => IrType::Bool,
+                    "str" => IrType::Ptr,
+                    "void" => IrType::Void,
+                    _ => IrType::Ptr,
+                }
+            }
             ast::TypeExpr::Function { .. } => IrType::Ptr,
             ast::TypeExpr::Array { .. } => IrType::Ptr,
             ast::TypeExpr::Generic { .. } => IrType::Ptr,
@@ -483,11 +526,16 @@ impl IrBuilder {
                 self.module_prefix.pop();
             }
             ast::TopLevel::Impl(imp) => {
-                // Lower each method as TypeName_method with self prepended
+                // Lower each method as TypeName_method with self typed to imp.type_name
                 for method in &imp.methods {
                     let mangled = format!("{}_{}", imp.type_name, method.name);
                     let mut mangled_fn = method.clone();
                     mangled_fn.name = mangled;
+                    for p in &mut mangled_fn.params {
+                        if p.name == "self" {
+                            p.ty = ast::TypeExpr::Named(imp.type_name.clone(), p.span);
+                        }
+                    }
                     self.lower_function(&mangled_fn);
                 }
             }
@@ -498,9 +546,13 @@ impl IrBuilder {
                 // For v18, consts are handled at lower_expr/Ident time
             }
             ast::TopLevel::Struct(s) => {
-                // Register struct field layout
+                // Register struct field layout and field IR types
                 let field_names: Vec<String> = s.fields.iter().map(|f| f.name.clone()).collect();
+                let field_types: Vec<(String, IrType)> = s.fields.iter()
+                    .map(|f| (f.name.clone(), self.type_expr_to_ir(&f.ty)))
+                    .collect();
                 self.struct_defs.insert(s.name.clone(), field_names);
+                self.struct_field_types.insert(s.name.clone(), field_types);
             }
             ast::TopLevel::Enum(e) => {
                 // Register enum variant layout
@@ -532,6 +584,7 @@ impl IrBuilder {
         self.mutable_var_types = HashMap::new();
         self.var_struct_types = HashMap::new();
         self.loop_stack = Vec::new();
+        self.try_catch_stack = Vec::new();
         self.closure_info = HashMap::new();
         self.last_closure_info = None;
 
@@ -837,6 +890,8 @@ impl IrBuilder {
                     } else {
                         val
                     }
+                } else if let Some(const_expr) = self.const_defs.get(name).cloned() {
+                    self.lower_expr(&const_expr)
                 } else if let Some(tag) = self.lookup_enum_variant_tag(name) {
                     // v107: Unit enum variant (e.g., `Red` → EnumAlloc with tag, no fields)
                     let v = self.fresh_value();
@@ -1370,9 +1425,9 @@ impl IrBuilder {
             ast::Expr::Field { object, field, .. } => {
                 let obj = self.lower_expr(object);
 
-                // v18: Resolve field name → index using struct_defs layout table
-                let field_index: u32 = if let Ok(idx) = field.parse::<u32>() {
-                    idx // If it's a numeric index, use directly
+                // Resolve field name -> (index, IrType) using struct_defs and struct_field_types
+                let (field_index, field_ty): (u32, IrType) = if let Ok(idx) = field.parse::<u32>() {
+                    (idx, IrType::I64)
                 } else {
                     // Look up struct type from variable name
                     let struct_type = if let ast::Expr::Ident(name, _) = object.as_ref() {
@@ -1382,17 +1437,24 @@ impl IrBuilder {
                     };
 
                     if let Some(type_name) = struct_type {
-                        if let Some(fields) = self.struct_defs.get(&type_name) {
-                            fields.iter().position(|f| f == field).map(|i| i as u32).unwrap_or(0)
+                        if let Some(fields) = self.struct_field_types.get(&type_name) {
+                            fields.iter()
+                                .enumerate()
+                                .find(|(_, (fname, _))| fname == field)
+                                .map(|(i, (_, fty))| (i as u32, fty.clone()))
+                                .unwrap_or((0, IrType::I64))
+                        } else if let Some(fields) = self.struct_defs.get(&type_name) {
+                            let idx = fields.iter().position(|f| f == field).map(|i| i as u32).unwrap_or(0);
+                            (idx, IrType::I64)
                         } else {
-                            0
+                            (0, IrType::I64)
                         }
                     } else {
-                        // Try all struct_defs to find one with this field
-                        let mut found = 0u32;
-                        for (_sname, fields) in &self.struct_defs {
-                            if let Some(idx) = fields.iter().position(|f| f == field) {
-                                found = idx as u32;
+                        // Try all struct_field_types to find one with this field
+                        let mut found = (0u32, IrType::I64);
+                        for (_sname, fields) in &self.struct_field_types {
+                            if let Some((idx, (_, fty))) = fields.iter().enumerate().find(|(_, (fname, _))| fname == field) {
+                                found = (idx as u32, fty.clone());
                                 break;
                             }
                         }
@@ -1401,9 +1463,8 @@ impl IrBuilder {
                 };
 
                 let result = self.fresh_value();
-                let ty = IrType::I64;
-                self.emit(Inst::FieldGet { result, object: obj, field_index, ty: ty.clone() });
-                self.record_type(result, ty);
+                self.emit(Inst::FieldGet { result, object: obj, field_index, ty: field_ty.clone() });
+                self.record_type(result, field_ty);
                 result
             }
 
@@ -1740,17 +1801,22 @@ impl IrBuilder {
                     ret_ty: IrType::Void,
                 });
 
-                // Lower try body
+                let catch_bb = self.fresh_block();
+                let merge_bb = self.fresh_block();
+
+                // Lower try body with active catch_bb so `throw` branches directly to catch
+                self.try_catch_stack.push(catch_bb);
                 let try_val = self.lower_block(try_body).unwrap_or_else(|| {
                     let v = self.fresh_value();
                     self.emit(Inst::IConst { result: v, value: 0, ty: IrType::I64 });
                     self.record_type(v, IrType::I64);
                     v
                 });
+                self.try_catch_stack.pop();
                 let try_ty = self.infer_type(try_val);
                 let try_pred_bb = self.current_blocks[self.current_block].id;
 
-                // Check if error occurred (error_check returns i64, 0 = no error)
+                // Check if error occurred in any callee (error_check returns i64, 0 = no error)
                 let err_code = self.fresh_value();
                 self.emit(Inst::Call {
                     result: err_code,
@@ -1760,16 +1826,13 @@ impl IrBuilder {
                 });
                 self.record_type(err_code, IrType::I64);
 
-                // Compare: err_code != 0 → has error
+                // Compare: err_code != 0 -> has error
                 let zero = self.fresh_value();
                 self.emit(Inst::IConst { result: zero, value: 0, ty: IrType::I64 });
                 self.record_type(zero, IrType::I64);
                 let err_check = self.fresh_value();
                 self.emit(Inst::ICmp { result: err_check, cond: IrCmp::Ne, lhs: err_code, rhs: zero });
                 self.record_type(err_check, IrType::Bool);
-
-                let catch_bb = self.fresh_block();
-                let merge_bb = self.fresh_block();
 
                 self.emit(Inst::Branch {
                     cond: err_check,
@@ -1826,6 +1889,15 @@ impl IrBuilder {
                     ret_ty: IrType::Void,
                 });
                 self.record_type(result, IrType::Void);
+
+                // Inside a try block, immediately transfer control to the catch block
+                // so statements after `throw` (such as `a / b` when `b == 0`) do not execute.
+                if let Some(catch_bb) = self.try_catch_stack.last().copied() {
+                    self.emit(Inst::Jump { target: catch_bb });
+                    let dead_bb = self.fresh_block();
+                    self.switch_block(dead_bb);
+                }
+
                 result
             }
 

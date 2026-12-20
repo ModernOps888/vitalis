@@ -4,7 +4,7 @@
 //! cache promotion and hit rates based on temporal locality.
 
 use std::sync::{LazyLock, Mutex};
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 
 static STATE: LazyLock<Mutex<SpikeMemoryHierarchy>> = LazyLock::new(|| Mutex::new(SpikeMemoryHierarchy::new()));
 

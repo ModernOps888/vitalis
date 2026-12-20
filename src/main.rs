@@ -186,10 +186,10 @@ fn main() -> Result<()> {
                     let diag = type_diagnostic(&source, &filename, e);
                     eprintln!("{:?}", miette::Report::new(diag));
                 }
-                eprintln!("{} type warning(s)", type_errors.len());
+                return Err(miette!("{} type error(s)", type_errors.len()));
             }
 
-            println!("✓ {} — {} items, no errors", file.display(), program.items.len());
+            println!("✓ {} - {} items, no errors", file.display(), program.items.len());
             Ok(())
         }
 

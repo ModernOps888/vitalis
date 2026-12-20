@@ -38,7 +38,7 @@ impl SelfReproducingCompiler {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn src_reproduce(arch_hash: i64) -> i64 { let mut s = STATE.lock().unwrap(); s.reproductions.push(vec![0xCC; 64]); (s.reproductions.len() * 64) as i64 }
+pub extern "C" fn src_reproduce(_arch_hash: i64) -> i64 { let mut s = STATE.lock().unwrap(); s.reproductions.push(vec![0xCC; 64]); (s.reproductions.len() * 64) as i64 }
 #[unsafe(no_mangle)]
 pub extern "C" fn src_count() -> i64 { SelfReproducingCompiler::reproductions() as i64 }
 #[unsafe(no_mangle)]

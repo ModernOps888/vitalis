@@ -383,6 +383,10 @@ impl Parser {
                 let c = self.parse_const(is_pub)?;
                 Ok(TopLevel::Const(c))
             }
+            Some(Token::Ident(s)) if s == "const" => {
+                let c = self.parse_const(is_pub)?;
+                Ok(TopLevel::Const(c))
+            }
             Some(Token::Extern) => {
                 let e = self.parse_extern_block()?;
                 Ok(TopLevel::ExternBlock(e))
@@ -764,7 +768,11 @@ impl Parser {
     // ── Const Declaration ───────────────────────────────────────────
     fn parse_const(&mut self, is_pub: bool) -> ParseResult<ConstDecl> {
         let start = self.peek_span();
-        self.expect(&Token::Let)?;
+        if matches!(self.peek(), Some(Token::Ident(s)) if s == "const") {
+            self.advance();
+        } else {
+            self.expect(&Token::Let)?;
+        }
         let (name, _) = self.expect_ident()?;
 
         let ty = if self.eat(&Token::Colon) {

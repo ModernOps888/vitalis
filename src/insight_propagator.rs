@@ -14,7 +14,7 @@ pub struct InsightPropagator;
 impl InsightPropagator {
     pub fn register_domain(name: &str) -> usize { let mut s = STATE.lock().unwrap(); s.domains.push(name.to_string()); s.domains.len() }
     pub fn discover_insight(domain: &str, insight: &str, strength: f64) -> usize { let mut s = STATE.lock().unwrap(); s.insights.push((domain.to_string(), insight.to_string(), strength)); s.insights.len() }
-    pub fn propagate(insight: &str) -> usize {
+    pub fn propagate(_insight: &str) -> usize {
         let mut s = STATE.lock().unwrap();
         let domains = s.domains.clone();
         let propagated = domains.len();

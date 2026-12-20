@@ -153,7 +153,7 @@ mod tests {
     }
     #[test] fn test_large_window() {
         let id = slang_stream_create(100, 1);
-        for i in 1..100 { slang_stream_window_tumbling(id, 1); }
+        for _i in 1..100 { slang_stream_window_tumbling(id, 1); }
         assert_eq!(slang_stream_window_tumbling(id, 1), 100);
     }
     #[test] fn test_sliding_large() {

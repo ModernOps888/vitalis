@@ -296,7 +296,7 @@ mod tests {
         lb.add_backend("c", 1);
         let r1 = lb.next().unwrap();
         let r2 = lb.next().unwrap();
-        let r3 = lb.next().unwrap();
+        let _r3 = lb.next().unwrap();
         let r4 = lb.next().unwrap();
         // Should cycle through backends.
         assert_eq!(r1, r4); // wraps around

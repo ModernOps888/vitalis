@@ -11,7 +11,7 @@
 
 [![Rust](https://img.shields.io/badge/Rust-Edition_2024-b7410e?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Tests](https://img.shields.io/badge/Tests-7%2C424_Passing-00c853?style=for-the-badge&logo=checkmarx&logoColor=white)](#-test-suite)
-[![LOC](https://img.shields.io/badge/LOC-189%2C000+-blue?style=for-the-badge&logo=slickpic&logoColor=white)](#-architecture)
+[![LOC](https://img.shields.io/badge/LOC-214%2C000+_Rust-blue?style=for-the-badge&logo=slickpic&logoColor=white)](#-architecture)
 [![License](https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-yellow?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](LICENSE-MIT)
 [![Modules](https://img.shields.io/badge/Modules-450_Lib_/_455_Files-purple?style=for-the-badge&logo=v&logoColor=white)](#-architecture)
 
@@ -47,8 +47,8 @@ self-modifying programs, genetic code evolution, and real-time fitness tracking.
 </td>
 <td width="20%" align="center">
 
-**189,000+**<br>
-<sub>Lines of Rust</sub>
+**214,000+**<br>
+<sub>Lines of Rust (189,000+ in core src/)</sub>
 
 </td>
 <td width="20%" align="center">
@@ -59,8 +59,8 @@ self-modifying programs, genetic code evolution, and real-time fitness tracking.
 </td>
 <td width="20%" align="center">
 
-**5,557**<br>
-<sub>Public functions</sub>
+**1,722**<br>
+<sub>Stdlib builtins (5,557+ crate-wide pub fn)</sub>
 
 </td>
 <td width="20%" align="center">
@@ -134,7 +134,7 @@ flowchart TB
     subgraph FFI ["🐍 STAGE 6 · FFI BRIDGE"]
         direction TB
         F1["bridge.rs · extern C ABI"] --> F2["vitalis.dll / libvitalis.so"]
-        F2 --> F3["vitalis.py · ctypes"]
+        F2 --> F3["python/vitalis.py · ctypes"]
         F3 --> F4(["Python interop"])
     end
 
@@ -170,7 +170,7 @@ Every source file has a single responsibility. The codebase is organized into **
 <td><code>ir.rs</code><br><sub>SSA-form IR builder</sub></td>
 <td><code>codegen.rs</code><br><sub>Cranelift JIT backend</sub></td>
 <td><code>optimizer.rs</code><br><sub>IR optimization passes</sub></td>
-<td><code>stdlib.rs</code><br><sub>5,557 public functions</sub></td>
+<td><code>stdlib.rs</code><br><sub>1,722 stdlib builtins</sub></td>
 </tr>
 <tr>
 <td><code>bridge.rs</code><br><sub>C FFI for Python</sub></td>
@@ -211,7 +211,7 @@ Every source file has a single responsibility. The codebase is organized into **
 <td><code>wasm_aot.rs</code><br><sub>WASM AOT + WASI</sub></td>
 </tr>
 <tr>
-<td><code>bootstrap.rs</code><br><sub>Self-hosted Stage 0/1/2</sub></td>
+<td><code>bootstrap.rs</code><br><sub>Stage 0 smoke verification</sub></td>
 <td><code>distributed_build.rs</code><br><sub>Distributed compilation</sub></td>
 <td></td>
 <td></td>
@@ -386,7 +386,7 @@ Every source file has a single responsibility. The codebase is organized into **
 <td><code>chemistry_advanced.rs</code><br><sub>Molecular dynamics</sub></td>
 <td><code>string_algorithms.rs</code><br><sub>KMP, suffix arrays</sub></td>
 <td><code>crypto.rs</code><br><sub>SHA-256, AES</sub></td>
-<td><code>security.rs</code><br><sub>Sandboxing</sub></td>
+<td><code>security.rs</code><br><sub>Validation helpers (not OS-sandboxed)</sub></td>
 </tr>
 <tr>
 <td><code>science.rs</code><br><sub>Physics sims</sub></td>
@@ -405,7 +405,7 @@ Every source file has a single responsibility. The codebase is organized into **
 | Tool | Version | Purpose |
 |------|---------|---------|
 | **Rust** | nightly / stable 1.85+ | Edition 2024 compiler |
-| **Python** | 3.12+ | FFI wrapper (`vitalis.py`) |
+| **Python** | 3.12+ | FFI wrapper (`python/vitalis.py`) |
 
 ### Build & Test
 
@@ -432,7 +432,7 @@ cargo run -- build examples/hello.sl --target aarch64-unknown-linux-gnu
 # List available cross-compilation targets
 cargo run -- targets
 
-# Run bootstrap pipeline
+# Run Stage 0 bootstrap smoke verification
 cargo run -- bootstrap
 ```
 
@@ -771,12 +771,11 @@ mindmap
       Cross-compilation (ARM64, RISC-V)
       Hot-path bypass to Rust
       SIMD vectorized operations
-    🔐 **Capability Safety**
-      Effect system with capability types
-      Lifetime annotations + region analysis
-      Sandboxed execution environment
-      Permission-based file and network I/O
-      Asimov's Laws enforcement layer
+    🔐 **Static Analysis Modules (Experimental)**
+      Standalone effect & capability type modules
+      Lifetime annotations + region analysis modules
+      Note: slang_file_* and slang_http_* have unrestricted host FS/network access
+      (not OS-sandboxed; do not run untrusted .sl programs)
     🧪 **Origin Tracking**
       Every AST node carries Span
       Full provenance chain to source
@@ -795,7 +794,7 @@ mindmap
 
 ## 📐 Standard Library
 
-### 5,557 Public Functions (2,772 FFI Exports)
+### 1,722 Stdlib Builtins (5,557+ Crate-Wide `pub fn`, 2,772 FFI Exports)
 
 <details>
 <summary><b>🔢 Mathematics - 60+ functions</b></summary>
@@ -1104,7 +1103,7 @@ vitalis/
 │   ├── types.rs              # Two-pass type checker with scope chains
 │   ├── ir.rs                 # SSA-form IR with 26+ instruction types
 │   ├── codegen.rs            # Cranelift JIT backend + 204 runtime functions
-│   ├── stdlib.rs             # 5,557 public function registrations
+│   ├── stdlib.rs             # 1,722 stdlib builtin registrations (5,557+ crate-wide pub fn)
 │   ├── optimizer.rs          # IR optimization passes
 │   ├── bridge.rs             # extern "C" FFI for Python/C interop
 │   ├── main.rs               # CLI binary (vtc) with clap subcommands
@@ -1159,7 +1158,7 @@ vitalis/
 │   ├── lifetimes.rs          # Lifetime annotations - region analysis, borrow scopes
 │   ├── effects.rs            # Effect system - capability types, algebraic effects
 │   ├── hot_reload.rs         # Hot reload - file watching, incremental recompilation
-│   ├── bootstrap.rs          # Self-hosted bootstrap - Stage 0/1/2 pipeline
+│   ├── bootstrap.rs          # Stage 0 smoke verification pipeline (Stage 1/2 future)
 │   ├── aot.rs                # AOT compilation - native ahead-of-time code generation
 │   ├── cross_compile.rs      # Cross-compilation - x86-64, AArch64, RISC-V targets
 │   ├── nll.rs                # Non-lexical lifetimes - CFG, liveness, NLL borrow regions
@@ -1234,7 +1233,7 @@ vitalis/
 │   └── federated_learning.rs # Federated learning - FedAvg, differential privacy, gossip protocol
 │
 ├── examples/                 # .sl example programs
-├── vitalis.py                # Python FFI wrapper (ctypes)
+├── python/vitalis.py         # Python FFI wrapper (ctypes)
 ├── Cargo.toml                # Rust manifest - Cranelift 0.116, regex, ureq
 └── README.md                 # ← You are here
 ```
@@ -1258,11 +1257,11 @@ cargo build
 # Release build (optimized binary)
 cargo build --release
 
-# Run tests
-cargo test
+# Run tests (single-threaded, matching CI)
+cargo test -- --test-threads=1
 
 # Build + run a file
-cargo run -- run examples/fibonacci.sl
+cargo run -- run examples/cross_compile.sl
 
 # Generate documentation
 cargo doc --open
@@ -1542,7 +1541,7 @@ timeline
         : Neural compilation pipeline (neural register allocation, scheduling)
         : Structural scaffolds for consciousness, AGI, and meta-cognition research
         : Post-singularity naming conventions (these modules are experimental placeholders)
-        : 7,424 tests passing · 450 library modules (455 files) · 189,000+ LOC
+        : 7,424 tests passing · 450 library modules (455 files) · 189,000+ LOC in src/ (214,000+ total Rust lines across repo)
 ```
 
 <br>
@@ -1552,6 +1551,8 @@ timeline
 - **Experimental Research Compiler**: Vitalis is an experimental compiler and language research platform, not a production-hardened replacement for mature toolchains such as `rustc`, LLVM, or GCC. APIs, syntax, and IR internals may change without backwards-compatibility guarantees.
 - **Cranelift JIT/AOT Backend Scope**: Native code generation uses Cranelift (`0.116`) for fast compilation rather than LLVM-grade whole-program optimization. Execution is primarily verified on `x86_64` hosts; AArch64/RISC-V cross-compilation, WASM AOT, and self-hosted bootstrap stages remain experimental.
 - **Research Scaffold Modules**: While the core compiler pipeline (`lexer`, `parser`, `types`, `ir`, `codegen`, `aot`, `bridge`, `vtc` CLI) compiles and executes `.sl` programs natively, many later-era modules (v601+ cognitive, neuromorphic, and meta-cognition abstractions) are exploratory research prototypes and structural scaffolds rather than production libraries.
+- **No OS Sandbox for Runtime I/O**: `slang_file_*` and `slang_http_*` builtins execute with unrestricted host filesystem and outbound network access (they are not OS-sandboxed). Do not run untrusted `.sl` code.
+- **Bootstrap Scope**: `vtc bootstrap` currently runs Stage 0 smoke verification on embedded snippets rather than a full Stage 1/Stage 2 self-hosted compiler rebuild.
 - **Single-Threaded Test Execution**: Several stateful research modules store state in process-global mutexes. Run the full test suite with `cargo test -- --test-threads=1` (matching `.github/workflows/ci.yml`) to avoid cross-test state contention under parallel test threads.
 
 <br>

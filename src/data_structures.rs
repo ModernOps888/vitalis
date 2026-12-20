@@ -677,18 +677,21 @@ pub extern "C" fn vitalis_btree_create(min_degree: i64) -> *mut BTree {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_btree_insert(tree: *mut BTree, key: i64, value: i64) {
+    if tree.is_null() { return; }
     let tree = unsafe { &mut *tree };
     tree.insert(key, value);
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_btree_search(tree: *mut BTree, key: i64) -> i64 {
+    if tree.is_null() { return -1; }
     let tree = unsafe { &*tree };
     tree.search(key).unwrap_or(-1)
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_btree_len(tree: *mut BTree) -> i64 {
+    if tree.is_null() { return 0; }
     let tree = unsafe { &*tree };
     tree.len as i64
 }
@@ -709,18 +712,21 @@ pub extern "C" fn vitalis_ringbuf_create(capacity: i64) -> *mut RingBuffer {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_ringbuf_push_back(rb: *mut RingBuffer, value: i64) -> i64 {
+    if rb.is_null() { return 0; }
     let rb = unsafe { &mut *rb };
     if rb.push_back(value) { 1 } else { 0 }
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_ringbuf_pop_front(rb: *mut RingBuffer) -> i64 {
+    if rb.is_null() { return i64::MIN; }
     let rb = unsafe { &mut *rb };
     rb.pop_front().unwrap_or(i64::MIN)
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_ringbuf_len(rb: *mut RingBuffer) -> i64 {
+    if rb.is_null() { return 0; }
     let rb = unsafe { &*rb };
     rb.len as i64
 }
@@ -741,24 +747,34 @@ pub extern "C" fn vitalis_uf_create(n: i64) -> *mut UnionFind {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_uf_union(uf: *mut UnionFind, x: i64, y: i64) -> i64 {
+    if uf.is_null() || x < 0 || y < 0 { return 0; }
     let uf = unsafe { &mut *uf };
-    if uf.union(x as usize, y as usize) { 1 } else { 0 }
+    let (ux, uy) = (x as usize, y as usize);
+    if ux >= uf.parent.len() || uy >= uf.parent.len() { return 0; }
+    if uf.union(ux, uy) { 1 } else { 0 }
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_uf_find(uf: *mut UnionFind, x: i64) -> i64 {
+    if uf.is_null() || x < 0 { return -1; }
     let uf = unsafe { &mut *uf };
-    uf.find(x as usize) as i64
+    let ux = x as usize;
+    if ux >= uf.parent.len() { return -1; }
+    uf.find(ux) as i64
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_uf_connected(uf: *mut UnionFind, x: i64, y: i64) -> i64 {
+    if uf.is_null() || x < 0 || y < 0 { return 0; }
     let uf = unsafe { &mut *uf };
-    if uf.connected(x as usize, y as usize) { 1 } else { 0 }
+    let (ux, uy) = (x as usize, y as usize);
+    if ux >= uf.parent.len() || uy >= uf.parent.len() { return 0; }
+    if uf.connected(ux, uy) { 1 } else { 0 }
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_uf_set_count(uf: *mut UnionFind) -> i64 {
+    if uf.is_null() { return 0; }
     let uf = unsafe { &*uf };
     uf.set_count() as i64
 }
@@ -779,18 +795,21 @@ pub extern "C" fn vitalis_lru_create(capacity: i64) -> *mut LruCache {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_lru_put(cache: *mut LruCache, key: i64, value: i64) {
+    if cache.is_null() { return; }
     let cache = unsafe { &mut *cache };
     cache.put(key, value);
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_lru_get(cache: *mut LruCache, key: i64) -> i64 {
+    if cache.is_null() { return i64::MIN; }
     let cache = unsafe { &mut *cache };
     cache.get(key).unwrap_or(i64::MIN)
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn vitalis_lru_len(cache: *mut LruCache) -> i64 {
+    if cache.is_null() { return 0; }
     let cache = unsafe { &*cache };
     cache.len() as i64
 }
@@ -1130,5 +1149,37 @@ mod tests {
         vitalis_lru_put(cache, 3, 30);
         assert_eq!(vitalis_lru_get(cache, 2), i64::MIN); // evicted
         vitalis_lru_free(cache);
+    }
+
+    #[test]
+    fn test_ffi_null_pointer_guards() {
+        vitalis_btree_insert(std::ptr::null_mut(), 1, 2);
+        assert_eq!(vitalis_btree_search(std::ptr::null_mut(), 1), -1);
+        assert_eq!(vitalis_btree_len(std::ptr::null_mut()), 0);
+        vitalis_btree_free(std::ptr::null_mut());
+
+        assert_eq!(vitalis_ringbuf_push_back(std::ptr::null_mut(), 1), 0);
+        assert_eq!(vitalis_ringbuf_pop_front(std::ptr::null_mut()), i64::MIN);
+        assert_eq!(vitalis_ringbuf_len(std::ptr::null_mut()), 0);
+        vitalis_ringbuf_free(std::ptr::null_mut());
+
+        assert_eq!(vitalis_uf_union(std::ptr::null_mut(), 0, 1), 0);
+        assert_eq!(vitalis_uf_find(std::ptr::null_mut(), 0), -1);
+        assert_eq!(vitalis_uf_connected(std::ptr::null_mut(), 0, 1), 0);
+        assert_eq!(vitalis_uf_set_count(std::ptr::null_mut()), 0);
+        vitalis_uf_free(std::ptr::null_mut());
+
+        let uf = vitalis_uf_create(3);
+        assert_eq!(vitalis_uf_union(uf, -1, 0), 0);
+        assert_eq!(vitalis_uf_union(uf, 0, 99), 0);
+        assert_eq!(vitalis_uf_find(uf, -1), -1);
+        assert_eq!(vitalis_uf_find(uf, 99), -1);
+        assert_eq!(vitalis_uf_connected(uf, 0, 99), 0);
+        vitalis_uf_free(uf);
+
+        vitalis_lru_put(std::ptr::null_mut(), 1, 2);
+        assert_eq!(vitalis_lru_get(std::ptr::null_mut(), 1), i64::MIN);
+        assert_eq!(vitalis_lru_len(std::ptr::null_mut()), 0);
+        vitalis_lru_free(std::ptr::null_mut());
     }
 }
