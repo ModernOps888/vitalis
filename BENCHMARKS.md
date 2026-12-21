@@ -1,12 +1,12 @@
-# Vitalis v300 — Benchmark Results
+# Vitalis v300 - Benchmark Results
 
 > **Platform**: x86-64 Windows | **Backend**: Cranelift 0.116 JIT  
 > **Build**: `cargo build --release` (optimized) | **Runtime**: Native code generation  
-> **Stats**: 1,144 builtins | 192 modules | 4,307 tests — all passing
+> **Stats**: 1,144 builtins | 192 modules | 4,307 tests - all passing
 
 ---
 
-## General Compute — JIT Compile + Execute
+## General Compute - JIT Compile + Execute
 
 Each iteration includes the **full pipeline**: Lexer → Parser → Type Checker → IR → Cranelift JIT → Execute.
 
@@ -34,13 +34,13 @@ Each iteration includes the **full pipeline**: Lexer → Parser → Type Checker
 
 *†Estimated from published CPython benchmarks on comparable hardware*
 
-**Interpretation**: Vitalis pays a one-time ~2.6ms JIT compilation cost. Once compiled, generated native code runs at C/Rust speed — thousands of times faster than CPython.
+**Interpretation**: Vitalis pays a one-time ~2.6ms JIT compilation cost. Once compiled, generated native code runs at C/Rust speed - thousands of times faster than CPython.
 
 ---
 
-## Neuromorphic Operations — Native Rust FFI
+## Neuromorphic Operations - Native Rust FFI
 
-Direct calls to native Rust implementations exposed via `extern "C"`. No JIT overhead — these are pre-compiled hot-path operations.
+Direct calls to native Rust implementations exposed via `extern "C"`. No JIT overhead - these are pre-compiled hot-path operations.
 
 | Operation | 10K Iterations (µs) | Per-op (ns) | Category |
 |-----------|----------------------|-------------|----------|
@@ -56,7 +56,7 @@ Direct calls to native Rust implementations exposed via `extern "C"`. No JIT ove
 ### Performance Analysis
 
 - **`spike_emit` (~2.3µs)**: Includes `Mutex` lock acquisition + vector push + ID generation. This is the thread-safe path; single-threaded would be ~100ns.
-- **`compartment_step` (14ns)**: LIF neuron update — voltage integration + threshold check. Hot-path optimized.
+- **`compartment_step` (14ns)**: LIF neuron update - voltage integration + threshold check. Hot-path optimized.
 - **`hippo_encode` (31ns)**: Hippocampal encoding with hash computation + memory store insertion.  
 - **Pure arithmetic ops (<1ns)**: Compiler-inlined; zero allocation, zero synchronization.
 
@@ -73,7 +73,7 @@ Direct calls to native Rust implementations exposed via `extern "C"`. No JIT ove
 
 ---
 
-## Tensor Operations — Native Rust FFI
+## Tensor Operations - Native Rust FFI
 
 | Operation | 10K Iterations (µs) | Per-op (ns) | Description |
 |-----------|----------------------|-------------|-------------|
@@ -108,7 +108,7 @@ The ~2.6ms JIT compilation time breaks down approximately as:
 | Cranelift Codegen | ~2,000µs | 77% |
 | JIT Linking + Execution | ~100µs | 4% |
 
-Cranelift dominates — this is expected for a production-quality register allocator + instruction selector generating native x86-64 code.
+Cranelift dominates - this is expected for a production-quality register allocator + instruction selector generating native x86-64 code.
 
 ---
 
@@ -118,10 +118,10 @@ Cranelift dominates — this is expected for a production-quality register alloc
 |--------|-------|
 | **JIT Compilation** | ~2.6ms per function (full pipeline) |
 | **Native Execution** | C/Rust parity (sub-microsecond) |
-| **Neuromorphic Ops** | 14–2,320ns per operation |
-| **Tensor Ops** | 203–1,167ns per operation |
-| **vs Python Compute** | 100–6,750× faster |
-| **vs Python Neurons** | 22–1,071× faster |
+| **Neuromorphic Ops** | 14-2,320ns per operation |
+| **Tensor Ops** | 203-1,167ns per operation |
+| **vs Python Compute** | 100-6,750× faster |
+| **vs Python Neurons** | 22-1,071× faster |
 | **Total Builtins** | 1,144 |
 | **Test Coverage** | 4,307 tests, 100% passing |
 | **Modules** | 192 Rust source files |

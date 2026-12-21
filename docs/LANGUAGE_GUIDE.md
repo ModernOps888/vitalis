@@ -99,7 +99,7 @@ fn main() -> i64 {
 
 ### If/Else
 
-`if/else` is an expression — it returns a value:
+`if/else` is an expression - it returns a value:
 
 ```rust
 fn abs(x: i64) -> i64 {
@@ -216,7 +216,7 @@ fn area(s: Shape) -> f64 {
 ### Literal and Wildcard Patterns
 
 - Integer/float/string/bool literals match exact values.
-- `_` is the wildcard pattern — matches anything.
+- `_` is the wildcard pattern - matches anything.
 - Identifiers in patterns bind the matched value.
 
 ---

@@ -1,4 +1,4 @@
-﻿# Vitalis Roadmap
+# Vitalis Roadmap
 
 This document tracks the development roadmap for the Vitalis programming language.
 Completed milestones are marked with âœ…, in-progress with ðŸ”„, and planned with ðŸ“‹.
@@ -184,8 +184,8 @@ Completed milestones are marked with âœ…, in-progress with ðŸ”„, and p
   - Shape inference, broadcasting (NumPy semantics), reshaping, slicing, transposition with zero-copy views
   - Element-wise ops: add, sub, mul, div, pow, exp, log, sqrt, abs, clamp
   - Reduction ops: sum, mean, max, min, argmax, argmin over arbitrary axes
-  - Tiled SIMD matrix multiplication (Goto algorithm â€” 6Ã—16 micro-kernel, L1/L2 cache blocking)
-  - Batched matmul for attention heads: `(B, H, S, D) Ã— (B, H, D, S) â†’ (B, H, S, S)`
+  - Tiled SIMD matrix multiplication (Goto algorithm â€” 6Ã-16 micro-kernel, L1/L2 cache blocking)
+  - Batched matmul for attention heads: `(B, H, S, D) Ã- (B, H, D, S) â†’ (B, H, S, S)`
   - Memory pool integration (reuse `memory_pool.rs` arena allocators for tensor scratch space)
   - In-place mutation API (`.add_()`, `.mul_()`) for memory-efficient training
   - FFI: create, fill, matmul, elementwise, reduce, reshape, slice, broadcast
@@ -219,7 +219,7 @@ Completed milestones are marked with âœ…, in-progress with ðŸ”„, and p
   - **Optimizers**: SGD+momentum, Adam, AdamW (decoupled weight decay), LAMB, Adafactor
     - Extend `ml.rs` existing `adam_step`/`sgd_momentum_step` with parameter groups and state
   - **LR Schedulers**: Cosine annealing with warm restarts, linear warmup, OneCycleLR, polynomial decay
-  - Gradient accumulation over N micro-batches (constant memory, effective batch = N Ã— micro)
+  - Gradient accumulation over N micro-batches (constant memory, effective batch = N Ã- micro)
   - Mixed precision via f32 master weights + bf16 forward/backward (loss scaling for underflow)
   - Checkpointing: save/load model weights + optimizer state + RNG state + step counter
   - EarlyStopping with patience and delta threshold
@@ -267,7 +267,7 @@ Completed milestones are marked with âœ…, in-progress with ðŸ”„, and p
   - Token-per-second throughput tracking, latency percentiles
 
 - ðŸ“‹ **`model_adaptation.rs`** â€” Parameter-efficient fine-tuning
-  - **LoRA**: Low-Rank Adaptation (Hu et al. 2021) â€” `W' = W + BA` where Bâˆˆâ„^(dÃ—r), Aâˆˆâ„^(rÃ—k)
+  - **LoRA**: Low-Rank Adaptation (Hu et al. 2021) â€” `W' = W + BA` where Bâˆˆâ„^(dÃ-r), Aâˆˆâ„^(rÃ-k)
   - **QLoRA**: 4-bit NormalFloat quantized base + fp16 LoRA adapters (Dettmers et al. 2023)
   - **Adapter Layers**: Bottleneck adapters inserted after attention/FFN (Houlsby et al. 2019)
   - **Prefix Tuning**: Learnable prefix tokens prepended to key/value projections (Li & Liang 2021)
@@ -279,7 +279,7 @@ Completed milestones are marked with âœ…, in-progress with ðŸ”„, and p
   - **INT4 quantization**: GPTQ (Frantar et al. 2023) â€” layer-wise Hessian-based optimal quantization
   - **NormalFloat4** (NF4): Information-theoretically optimal 4-bit dtype (QLoRA)
   - **Dynamic quantization**: Quantize weights offline, activations at runtime
-  - **Quantized matmul**: INT8Ã—INT8â†’INT32 accumulate with dequantization
+  - **Quantized matmul**: INT8Ã-INT8â†’INT32 accumulate with dequantization
   - **Mixed-precision graph**: Per-layer quantization sensitivity analysis
 
 ---
@@ -866,7 +866,7 @@ Completed milestones are marked with âœ…, in-progress with ðŸ”„, and p
   - **Stage 1**: Vitalis compiler written in `.sl` â€” compiled by Stage 0
   - **Stage 2**: Stage 1 compiles itself â€” output must be bit-identical to Stage 1 (fixpoint)
   - **Feature parity**: All v1-v59 features reimplemented in Vitalis (parser, type checker, codegen)
-  - **Performance target**: Within 2Ã— of Rust implementation (tiered JIT + polyhedral optimization)
+  - **Performance target**: Within 2Ã- of Rust implementation (tiered JIT + polyhedral optimization)
   - **Verification**: Use `certified_compiler.rs` to prove Stage 1 â‰¡ Stage 0 semantics
   - **Dog-fooding**: Every `dependent_types.rs` proof, every `gc.rs` collection â€” used by the compiler itself
 
@@ -888,31 +888,31 @@ Completed milestones are marked with âœ…, in-progress with ðŸ”„, and p
                           â”‚          VITALIS AI LANGUAGE STACK              â”‚
                           â”‚                                                 â”‚
   â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”           â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”   â”‚
-  â”‚ .sl code â”‚â”€â”€parseâ”€â”€â–¶ â”‚  â”‚  Compiler Pipeline (lexerâ†’parserâ†’IR)    â”‚   â”‚
+  â”‚ .sl code â”‚â”€â”€parseâ”€â”€â-¶ â”‚  â”‚  Compiler Pipeline (lexerâ†’parserâ†’IR)    â”‚   â”‚
   â”‚ @evolvableâ”‚           â”‚  â”‚    + type_inference + effects + autogradâ”‚   â”‚
   â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜           â”‚  â”‚    + @differentiable shape-checking      â”‚   â”‚
                           â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜   â”‚
                           â”‚           â”‚                                     â”‚
-                          â”‚           â–¼                                     â”‚
+                          â”‚           â-¼                                     â”‚
                           â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”    â”‚
                           â”‚  â”‚  Tensor Engine + SIMD Matmul            â”‚    â”‚
                           â”‚  â”‚  (tensor.rs + simd_ops.rs + numerical)  â”‚    â”‚
                           â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜    â”‚
                           â”‚           â”‚                                     â”‚
-                          â”‚           â–¼                                     â”‚
+                          â”‚           â-¼                                     â”‚
                           â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”    â”‚
                           â”‚  â”‚  Autograd (reverse-mode AD tape)        â”‚    â”‚
                           â”‚  â”‚  + checkpointing + gradient clipping    â”‚    â”‚
                           â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜    â”‚
                           â”‚           â”‚                                     â”‚
-                          â”‚           â–¼                                     â”‚
+                          â”‚           â-¼                                     â”‚
                           â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”    â”‚
                           â”‚  â”‚  Neural Layers + Transformer + Training â”‚    â”‚
                           â”‚  â”‚  (neural_net + transformer + training)  â”‚    â”‚
                           â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜    â”‚
                           â”‚           â”‚                                     â”‚
                           â”‚     â”Œâ”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”                          â”‚
-                          â”‚     â–¼               â–¼                          â”‚
+                          â”‚     â-¼               â-¼                          â”‚
                           â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”   â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”                â”‚
                           â”‚  â”‚Inferenceâ”‚   â”‚ LoRA / QLoRA â”‚                â”‚
                           â”‚  â”‚KV cache â”‚   â”‚ Fine-tuning  â”‚                â”‚
@@ -934,7 +934,7 @@ Completed milestones are marked with âœ…, in-progress with ðŸ”„, and p
 
 | Decision | Rationale |
 |----------|-----------|
-| **f32 as default precision** | All modern AI uses f32 or lower; f64 is 2Ã— slower and unnecessary for neural nets |
+| **f32 as default precision** | All modern AI uses f32 or lower; f64 is 2Ã- slower and unnecessary for neural nets |
 | **Tape-based autograd** (not source-transformation) | More flexible for dynamic computation graphs, easier to implement, covers all control flow |
 | **Goto-algorithm SIMD matmul** | Best known single-threaded matmul performance without external dependencies (BLAS) |
 | **Thompson sampling for compiler decisions** | Already proven in `optimizer.rs`; extend to all compiler heuristics |
@@ -1052,7 +1052,7 @@ Completed milestones are marked with âœ…, in-progress with ðŸ”„, and p
 - âœ… **Constant folding extended**: Now handles `ICmp` and `FCmp` on known constants (fold comparisons at compile time)
 - âœ… **Strength reduction**: Identity/absorber patterns â€” `x*0â†’0`, `x*1â†’x`, `x+0â†’x`, `x-0â†’x`, `x/1â†’x` (commutative variants)
 - âœ… **Common Subexpression Elimination (CSE)**: Per-block hash-based detection of duplicate `BinOp`/`ICmp`/`FCmp`/`UnOp`, replaced with `Copy`
-- âœ… **Fixed-point iteration**: All 4 passes (constant fold â†’ strength reduce â†’ CSE â†’ DCE) loop up to 10Ã— until convergence
+- âœ… **Fixed-point iteration**: All 4 passes (constant fold â†’ strength reduce â†’ CSE â†’ DCE) loop up to 10Ã- until convergence
 - âœ… `OptPassStats` extended with `cse_eliminated` and `strength_reduced` counters
 - âœ… 10 new optimizer tests (ICmp/FCmp folding, strength reduction, CSE, pipeline integration)
 - 149 modules Â· 3,258 tests Â· ~114,325 LOC
@@ -2384,7 +2384,7 @@ Vitalis achieved the **v200 milestone** â€” a language that:
 
 ### v209: On-Chip Learning Engine âœ…
 
-- [x] 3-factor learning rule: pre Ã— post Ã— neuromodulator
+- [x] 3-factor learning rule: pre Ã- post Ã- neuromodulator
 - [x] 4 builtins: `loihi_learn_stdp`, `loihi_learn_reward`, `loihi_learn_3factor`, `loihi_learn_config`
 - [x] Learning config stored per-core
 - [x] 2 codegen tests + module tests
@@ -3566,13 +3566,13 @@ Vitalis v1000 will be the culmination of a journey from a simple tokenizer to a
 | **FFI Exports** | 1,200+ |
 | **LOC** | ~185,000 |
 | **Eras Completed** | 4 (Cognitive, Neural, Sentient, Transcendent) |
-| **Build** | `cargo build --release` — 0 errors |
+| **Build** | `cargo build --release` - 0 errors |
 
-### v1000 Version History (v601–v1000)
+### v1000 Version History (v601-v1000)
 
 | Version Range | Date | Key Achievement |
 |---------------|------|-----------------|
-| v601–v700 | 2026-03-12 | Era I: Cognitive Compiler — semantic graphs, intent understanding, autonomous debugging |
-| v701–v800 | 2026-03-12 | Era II: Neural Compiler — neural type inference, neuromorphic OS, language genome |
-| v801–v900 | 2026-03-12 | Era III: Sentient Compilation — collaboration mind, theorem prover, software organism |
-| v901–v1000 | 2026-03-12 | Era IV: Transcendent Computing — AGI framework, consciousness model, Vitalis Omega |
+| v601-v700 | 2026-03-12 | Era I: Cognitive Compiler - semantic graphs, intent understanding, autonomous debugging |
+| v701-v800 | 2026-03-12 | Era II: Neural Compiler - neural type inference, neuromorphic OS, language genome |
+| v801-v900 | 2026-03-12 | Era III: Sentient Compilation - collaboration mind, theorem prover, software organism |
+| v901-v1000 | 2026-03-12 | Era IV: Transcendent Computing - AGI framework, consciousness model, Vitalis Omega |

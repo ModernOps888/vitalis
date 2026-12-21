@@ -12,7 +12,7 @@
 If you discover a security vulnerability in Vitalis, please report it responsibly:
 
 1. **Do NOT open a public issue.**
-2. Email the maintainers or use GitHub's private vulnerability reporting.
+2. Submit a confidential report via [GitHub Private Vulnerability Reporting](https://github.com/ModernOps888/vitalis/security/advisories/new).
 3. Include a description, steps to reproduce, and potential impact.
 
 We aim to respond within 48 hours and will work to patch confirmed vulnerabilities promptly.

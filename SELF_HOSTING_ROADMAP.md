@@ -1,4 +1,4 @@
-# Vitalis v60 — Pure Self-Hosting Roadmap
+# Vitalis v60 - Pure Self-Hosting Roadmap
 
 **The Goal**: Vitalis compiles itself. No Rust dependency at runtime. The compiler is
 written in `.sl`, compiled by `vtc` (Stage 0), and the resulting binary re-compiles itself
@@ -31,7 +31,7 @@ Once Stage 2 == Stage 1, delete Rust. Ship `vtc_v60.exe` + `compiler/*.sl`.
 | **Math** | `abs`, `min`, `max`, `random`, `sqrt` |
 | **System** | `env_get`, `pid`, `sleep_ms` |
 
-## What `.sl` Needs Added (Phase 0 — Stdlib Additions)
+## What `.sl` Needs Added (Phase 0 - Stdlib Additions)
 
 | Missing | Why |
 |---|---|
@@ -65,7 +65,7 @@ Once Stage 2 == Stage 1, delete Rust. Ship `vtc_v60.exe` + `compiler/*.sl`.
 
 ### Phase 1: Lexer (tokenizer) ✅ DONE
 > Scan `.sl` source character-by-character, produce a token stream.
-> File: `compiler/lexer.sl` — **661 LOC**
+> File: `compiler/lexer.sl` - **661 LOC**
 
 - ✅ 35 token type constants (TK_INT=1 through TK_ERROR=100)
 - ✅ Span-based token storage: `[type, start, end, line]` stride 4 (no string alloc)
@@ -81,7 +81,7 @@ Once Stage 2 == Stage 1, delete Rust. Ship `vtc_v60.exe` + `compiler/*.sl`.
 
 ### Phase 2: Parser ✅ DONE
 > Recursive-descent parser: token stream → AST (encoded as flat arrays).
-> File: `compiler/parser.sl` — **1,056 LOC**
+> File: `compiler/parser.sl` - **1,056 LOC**
 
 - ✅ 12 AST node types (N_INT, N_FLOAT, N_STR, N_BOOL, N_IDENT, N_BINOP, N_UNOP, N_CALL, N_LET, N_ASSIGN, N_IF, N_WHILE, N_FOR, N_RETURN, N_BREAK, N_CONTINUE, N_BLOCK, N_FN, N_PROGRAM)
 - ✅ Flat node arena: stride-8 arrays `[type, d0..d6]` + separate lists buffer
@@ -96,7 +96,7 @@ Once Stage 2 == Stage 1, delete Rust. Ship `vtc_v60.exe` + `compiler/*.sl`.
 
 ### Phase 3: Type Checker ✅ DONE
 > Walk AST, infer/check types, resolve names.
-> File: `compiler/typechecker.sl` — **920 LOC**
+> File: `compiler/typechecker.sl` - **920 LOC**
 
 - ✅ Type representation as integers (TY_I64=1, TY_F64=2, TY_BOOL=3, TY_STR=4, TY_VOID=5, TY_ERROR=99)
 - ✅ Symbol table (flat array stride=4: [name_hash, type, scope_depth, mutable])
@@ -117,7 +117,7 @@ Once Stage 2 == Stage 1, delete Rust. Ship `vtc_v60.exe` + `compiler/*.sl`.
 
 ### Phase 4: IR Generation ✅ DONE
 > Lower typed AST to SSA-form IR (virtual registers, basic blocks).
-> File: `compiler/ir_gen.sl` — **928 LOC**
+> File: `compiler/ir_gen.sl` - **928 LOC**
 
 - ✅ 25 IR opcodes: ICONST, SCONST, FCONST, BCONST, ADD, SUB, MUL, DIV, MOD, NEG, EQ, NEQ, LT, GT, LTE, GTE, AND, OR, NOT, CALL, RET, BR, CONDBR, COPY, PHI
 - ✅ Flat instruction array, stride=6: [opcode, dest, arg0, arg1, arg2, extra]
@@ -138,7 +138,7 @@ Once Stage 2 == Stage 1, delete Rust. Ship `vtc_v60.exe` + `compiler/*.sl`.
 
 ### Phase 5: x86-64 Machine Code Emitter ✅ DONE
 > Encode x86-64 instructions directly as bytes. No assembler needed.
-> File: `compiler/x86_emit.sl` — **508 LOC**
+> File: `compiler/x86_emit.sl` - **508 LOC**
 
 - ✅ Register encoding (RAX=0..RDI=7, R8=8..R15=15) with extended register support
 - ✅ REX prefix generation (REX.W, REX.R, REX.B) for 64-bit + extended registers
@@ -160,7 +160,7 @@ Once Stage 2 == Stage 1, delete Rust. Ship `vtc_v60.exe` + `compiler/*.sl`.
 
 ### Phase 6: Register Allocator ✅ DONE
 > Map virtual registers to physical x86-64 registers.
-> File: `compiler/regalloc.sl` — **388 LOC**
+> File: `compiler/regalloc.sl` - **388 LOC**
 
 - ✅ Linear scan register allocation with sorted live ranges
 - ✅ Live range computation: [start_inst, end_inst] for each virtual register
@@ -174,7 +174,7 @@ Once Stage 2 == Stage 1, delete Rust. Ship `vtc_v60.exe` + `compiler/*.sl`.
 
 ### Phase 7: PE Executable Writer ✅ DONE
 > Write a valid Windows PE (.exe) file from machine code + data.
-> File: `compiler/pe_writer.sl` — **309 LOC**
+> File: `compiler/pe_writer.sl` - **309 LOC**
 
 - ✅ DOS header (MZ magic, e_lfanew pointing to PE signature)
 - ✅ PE signature ("PE\0\0")
@@ -190,7 +190,7 @@ Once Stage 2 == Stage 1, delete Rust. Ship `vtc_v60.exe` + `compiler/*.sl`.
 
 ### Phase 8: Runtime & OS Interface ✅ DONE
 > Minimal runtime: entry point, memory allocator, I/O via Win32 API.
-> File: `compiler/runtime.sl` — **380 LOC**
+> File: `compiler/runtime.sl` - **380 LOC**
 
 - ✅ Runtime context packed in array[13]: buf, iat_rva, data, labels, heap state
 - ✅ `_start` entry point: sub rsp 40 (shadow space), call main, mov rcx rax, call exit
@@ -208,7 +208,7 @@ Once Stage 2 == Stage 1, delete Rust. Ship `vtc_v60.exe` + `compiler/*.sl`.
 
 ### Phase 9: Integration & Full Pipeline ✅ DONE
 > Wire all stages together into a single `compile()` function.
-> File: `compiler/integration.sl` — **457 LOC**
+> File: `compiler/integration.sl` - **457 LOC**
 
 - ✅ Compilation context packed in array[14]: source, error, tokens, parse tree, IR, codebuf, PE, regalloc, output
 - ✅ Error code system: ERR_NONE, ERR_LEX, ERR_PARSE, ERR_TYPE, ERR_IR, ERR_CODEGEN
@@ -243,7 +243,7 @@ Once Stage 2 == Stage 1, delete Rust. Ship `vtc_v60.exe` + `compiler/*.sl`.
 - ✅ Reads `bootstrap.sl` (**203,610 chars**, 6,127 lines, 630+ functions)
 - ✅ Lexed **34,855 tokens** from compiler source
 - ✅ Parsed to node offset **145,080+** (10,000+ AST nodes)
-- ✅ Type-checked (19 warnings for subset-not-covered constructs — non-fatal)
+- ✅ Type-checked (19 warnings for subset-not-covered constructs - non-fatal)
 - ✅ IR generated, registers allocated, x86-64 emitted
 - ✅ Produces `vtc_v60.exe`: **49,664 bytes**, valid PE
 - ✅ PE verified: MZ=77,90 | PE sig=80,69,0,0 | Machine=34404 (AMD64) | PE32+ magic=523 | 2 sections
@@ -251,7 +251,7 @@ Once Stage 2 == Stage 1, delete Rust. Ship `vtc_v60.exe` + `compiler/*.sl`.
 **Proof 3: Determinism**
 - ✅ Compiled `hello.sl` twice independently
 - ✅ Both outputs: **1,536 bytes**, **0 mismatches**
-- ✅ Byte-for-byte identical — compiler is deterministic
+- ✅ Byte-for-byte identical - compiler is deterministic
 
 **Summary**: Vitalis Stage 0 (Rust) successfully compiles the Vitalis self-hosted compiler
 (6,127 LOC, 630 functions) through all 7 pipeline stages, producing a valid 49KB PE
@@ -325,14 +325,14 @@ vitalis/
 
 | Category | Count | % | Description |
 |----------|-------|---|-------------|
-| **A — Covered by V60** | **10** | 6.8% | Core pipeline fully implemented in pure .sl |
-| **B — Bootstrap Infra** | **3** | 2.1% | Still needed: optimizer, bootstrap, error recovery |
-| **C — Stdlib / Runtime** | **33** | 22.6% | Libraries to ship alongside compiler |
-| **D — Tooling** | **25** | 17.1% | IDE, build, debug, package management |
-| **E — Algorithm Libs** | **48** | 32.9% | Domain-specific: ML, quantum, crypto, science |
-| **F — Advanced Compiler** | **27** | 18.5% | Generics, macros, ownership, effects, WASM |
+| **A - Covered by V60** | **10** | 6.8% | Core pipeline fully implemented in pure .sl |
+| **B - Bootstrap Infra** | **3** | 2.1% | Still needed: optimizer, bootstrap, error recovery |
+| **C - Stdlib / Runtime** | **33** | 22.6% | Libraries to ship alongside compiler |
+| **D - Tooling** | **25** | 17.1% | IDE, build, debug, package management |
+| **E - Algorithm Libs** | **48** | 32.9% | Domain-specific: ML, quantum, crypto, science |
+| **F - Advanced Compiler** | **27** | 18.5% | Generics, macros, ownership, effects, WASM |
 
-### Category A — Core Pipeline (DONE in V60)
+### Category A - Core Pipeline (DONE in V60)
 
 | OSS Module | V60 .sl Module | Status |
 |------------|---------------|--------|
@@ -347,48 +347,48 @@ vitalis/
 | main.rs | integration.sl | ✅ Pipeline orchestration |
 | lib.rs | integration.sl | ✅ Module coordination |
 
-### Category B — Needed for Bootstrap
+### Category B - Needed for Bootstrap
 
 | Module | Why Needed | Priority |
 |--------|-----------|----------|
-| optimizer.rs | IR optimization (DCE, CSE, inlining) — output quality | P1 |
+| optimizer.rs | IR optimization (DCE, CSE, inlining) - output quality | P1 |
 | bootstrap.rs | Stage 0→1→2 validation loop | P0 |
 | error_recovery.rs | Graceful handling of malformed input | P2 |
 
-### Category F — Advanced Compiler Features (Post-Bootstrap)
+### Category F - Advanced Compiler Features (Post-Bootstrap)
 
 Top-priority features to add after achieving self-hosting:
 
 | Module | Feature | Impact |
 |--------|---------|--------|
-| generics.rs | Generic functions/structs | High — core language power |
-| type_inference.rs | Hindley-Milner type inference | High — ergonomics |
-| ownership.rs | Borrow checker | High — memory safety |
-| macro_system.rs | Hygienic macros | Medium — metaprogramming |
-| iterators.rs | Lazy iterators + generators | Medium — expressiveness |
-| effects.rs | Effect system | Medium — capability safety |
-| const_eval.rs | Compile-time evaluation | Medium — optimization |
-| cross_compile.rs | AArch64 + RISC-V targets | Medium — portability |
-| wasm_target.rs | WebAssembly backend | Medium — web reach |
-| pattern_exhaustiveness.rs | Match exhaustiveness | Low — correctness |
-| lifetimes.rs + nll.rs | Lifetime regions + NLL | Low — advanced safety |
-| trait_dispatch.rs | Trait vtables | Low — polymorphism |
+| generics.rs | Generic functions/structs | High - core language power |
+| type_inference.rs | Hindley-Milner type inference | High - ergonomics |
+| ownership.rs | Borrow checker | High - memory safety |
+| macro_system.rs | Hygienic macros | Medium - metaprogramming |
+| iterators.rs | Lazy iterators + generators | Medium - expressiveness |
+| effects.rs | Effect system | Medium - capability safety |
+| const_eval.rs | Compile-time evaluation | Medium - optimization |
+| cross_compile.rs | AArch64 + RISC-V targets | Medium - portability |
+| wasm_target.rs | WebAssembly backend | Medium - web reach |
+| pattern_exhaustiveness.rs | Match exhaustiveness | Low - correctness |
+| lifetimes.rs + nll.rs | Lifetime regions + NLL | Low - advanced safety |
+| trait_dispatch.rs | Trait vtables | Low - polymorphism |
 
 ---
 
-## 2026 Enhancement Plan — Vitalis: Pure Native Language
+## 2026 Enhancement Plan - Vitalis: Pure Native Language
 
-### Phase 10: Bootstrap & Fixpoint (Q1 2026 — CURRENT)
+### Phase 10: Bootstrap & Fixpoint (Q1 2026 - CURRENT)
 
 > The final self-hosting milestone.
 
-- 📋 Create `compiler/main.sl` — CLI driver (`vtc_v60 build file.sl -o out.exe`)
+- 📋 Create `compiler/main.sl` - CLI driver (`vtc_v60 build file.sl -o out.exe`)
 - 📋 Wire file I/O: `file_read(path)` for source input, `file_write_bytes(path, bytes)` for PE output
 - 📋 Stage 0: `vtc.exe` (Rust) runs `compiler/main.sl` → produces `vtc_v60.exe`
 - 📋 Stage 1: `vtc_v60.exe` compiles `compiler/main.sl` → produces `vtc_v60b.exe`
 - 📋 Stage 2: Compare `vtc_v60.exe` == `vtc_v60b.exe` (SHA-256 fixpoint)
 - 📋 If fixpoint: **Vitalis is self-hosting. Delete Rust.**
-- 📋 Ship: `vtc_v60.exe` + `compiler/*.sl` — anyone can bootstrap
+- 📋 Ship: `vtc_v60.exe` + `compiler/*.sl` - anyone can bootstrap
 - ~200-400 LOC `.sl`
 
 ### Phase 11: IR Optimizer (Q1 2026)
@@ -416,7 +416,7 @@ Top-priority features to add after achieving self-hosting:
 
 ### Phase 13: Ownership & Borrowing (Q2 2026)
 
-> Memory safety without garbage collection — Vitalis's crown jewel.
+> Memory safety without garbage collection - Vitalis's crown jewel.
 
 - 📋 Move semantics: values have single owner, ownership transfers on assign
 - 📋 Borrow checker: `&x` (shared) and `&mut x` (exclusive)
@@ -491,19 +491,19 @@ Top-priority features to add after achieving self-hosting:
 > Complete development experience, all self-hosted.
 
 - 📋 **LSP server** written in .sl (diagnostics, completion, hover, go-to-def)
-- 📋 **Formatter** (`vtc fmt`) — AST-based code pretty-printer
-- 📋 **Linter** (`vtc lint`) — configurable static analysis rules
-- 📋 **Package manager** (`vtc pkg install/publish`) — SemVer, lockfiles
-- 📋 **REPL** (`vtc repl`) — interactive evaluation with :ast/:ir/:type
-- 📋 **Debugger** — DAP-compatible, breakpoints, variable inspection
-- 📋 **Profiler** — call graphs, flame graphs, PGO feedback
-- 📋 **Documentation** (`vtc doc`) — API docs from doc-comments → HTML
+- 📋 **Formatter** (`vtc fmt`) - AST-based code pretty-printer
+- 📋 **Linter** (`vtc lint`) - configurable static analysis rules
+- 📋 **Package manager** (`vtc pkg install/publish`) - SemVer, lockfiles
+- 📋 **REPL** (`vtc repl`) - interactive evaluation with :ast/:ir/:type
+- 📋 **Debugger** - DAP-compatible, breakpoints, variable inspection
+- 📋 **Profiler** - call graphs, flame graphs, PGO feedback
+- 📋 **Documentation** (`vtc doc`) - API docs from doc-comments → HTML
 - 📋 **Build system** (`vtc build` with dep graph, caching, parallel compilation)
 - ~5,000-10,000 LOC `.sl`
 
 ### Phase 20: Evolution & AI Integration (2027)
 
-> Self-improving compiler — the Vitalis signature feature.
+> Self-improving compiler - the Vitalis signature feature.
 
 - 📋 **@evolvable functions**: register candidates for autonomous mutation
 - 📋 **Evolution engine**: cycle runner, mutation operators, fitness scoring

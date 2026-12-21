@@ -79,7 +79,7 @@ Source (.sl) → Lexer → Parser → AST → TypeChecker → IR → Optimizer �
 | `generics.rs` | Generic functions/structs, monomorphization |
 | `ownership.rs` | Borrow checker (Owned/Moved/Borrowed/Dropped) |
 | `lifetimes.rs` | Region analysis, lifetime constraints |
-| `nll.rs` | Non-lexical lifetimes — CFG, liveness, NLL borrow regions |
+| `nll.rs` | Non-lexical lifetimes - CFG, liveness, NLL borrow regions |
 | `effects.rs` | Effect system (IO/Net/FS/Async/GPU capabilities) |
 | `ir.rs` | SSA-form intermediate representation |
 | `optimizer.rs` | Constant folding, DCE, CSE, loop tiling, inlining |
@@ -97,13 +97,13 @@ See the full module map in [`README.md`](README.md).
 
 ## Areas Where Help Is Welcome
 
-- **Standard library expansion** — new built-in functions
-- **Language features** — effect handlers, pattern exhaustiveness
-- **Platform support** — Linux/macOS builds and CI
-- **Documentation** — tutorials, language guide, API docs
-- **Benchmarks** — comparative benchmarks with other JIT languages
-- **Editor support** — VS Code extension, syntax highlighting
-- **Package manager** — registry and dependency resolution
+- **Standard library expansion** - new built-in functions
+- **Language features** - effect handlers, pattern exhaustiveness
+- **Platform support** - Linux/macOS builds and CI
+- **Documentation** - tutorials, language guide, API docs
+- **Benchmarks** - comparative benchmarks with other JIT languages
+- **Editor support** - VS Code extension, syntax highlighting
+- **Package manager** - registry and dependency resolution
 
 ## License
 

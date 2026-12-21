@@ -26,7 +26,7 @@ Stdlib functions are callable from `.sl` source code and linked at JIT-compile t
 Add a new `BuiltinFn` entry to the `builtins()` vector:
 
 ```rust
-// stdlib.rs — inside builtins() vec![]
+// stdlib.rs - inside builtins() vec![]
 BuiltinFn {
     name: "my_func".into(),               // name in .sl source
     params: vec![("x", IrType::F64)],     // parameter name + type
@@ -68,17 +68,17 @@ mod tests {
 ```
 
 ### Available `IrType` variants:
-- `IrType::I64` — 64-bit integer
-- `IrType::F64` — 64-bit float
-- `IrType::Bool` — boolean
-- `IrType::Ptr` — pointer (used for strings)
-- `IrType::Void` — no return value
+- `IrType::I64` - 64-bit integer
+- `IrType::F64` - 64-bit float
+- `IrType::Bool` - boolean
+- `IrType::Ptr` - pointer (used for strings)
+- `IrType::Void` - no return value
 
 ---
 
 ## Adding a Hot-Path Operation
 
-Hot-path ops are Rust-native functions exposed via C FFI for Python and other callers. They bypass the JIT compiler entirely — they're pure Rust for maximum performance.
+Hot-path ops are Rust-native functions exposed via C FFI for Python and other callers. They bypass the JIT compiler entirely - they're pure Rust for maximum performance.
 
 ### Step 1: Implement in `hotpath.rs`
 
@@ -140,7 +140,7 @@ fn test_hotpath_geometric_mean() {
 ### Step 1: Add to the Token enum in `lexer.rs`
 
 ```rust
-// lexer.rs — inside the Token enum
+// lexer.rs - inside the Token enum
 #[token("mytoken")]
 MyToken,
 ```
@@ -174,7 +174,7 @@ See [Adding an AST Node](#adding-an-ast-node).
 ### Step 1: Add variant to `Expr` in `ast.rs`
 
 ```rust
-// ast.rs — inside the Expr enum
+// ast.rs - inside the Expr enum
 MyConstruct {
     value: Box<Expr>,
     origin: Origin,
@@ -186,7 +186,7 @@ Every node should include an `origin: Origin` for error reporting.
 ### Step 2: Handle in Type Checker (`types.rs`)
 
 ```rust
-// types.rs — inside the type_check_expr match
+// types.rs - inside the type_check_expr match
 Expr::MyConstruct { value, origin } => {
     let val_type = self.check_expr(value)?;
     // Validate types...
@@ -197,7 +197,7 @@ Expr::MyConstruct { value, origin } => {
 ### Step 3: Handle in IR Lowering (`ir.rs`)
 
 ```rust
-// ir.rs — inside the lower_expr match
+// ir.rs - inside the lower_expr match
 Expr::MyConstruct { value, .. } => {
     let val_ir = self.lower_expr(value)?;
     // Generate IR nodes...
@@ -208,7 +208,7 @@ Expr::MyConstruct { value, .. } => {
 ### Step 4: Handle in Codegen (`codegen.rs`)
 
 ```rust
-// codegen.rs — inside the compile_expr match
+// codegen.rs - inside the compile_expr match
 IrNode::MyConstruct { value } => {
     let val = self.compile_node(value, builder)?;
     // Generate Cranelift instructions...
@@ -237,7 +237,7 @@ pub enum IrType {
 ### Step 2: Map to Cranelift type in `codegen.rs`
 
 ```rust
-// codegen.rs — where IrType maps to cranelift types
+// codegen.rs - where IrType maps to cranelift types
 IrType::MyType => types::I128, // or whatever Cranelift type
 ```
 
@@ -389,31 +389,31 @@ Source (.sl) → Lexer (lexer.rs) → Tokens
 
 To make a Rust function callable from `.sl` code via JIT, it must be registered in 4 places:
 
-### Layer 1: `types.rs` — Register Builtin Type Signature
+### Layer 1: `types.rs` - Register Builtin Type Signature
 
 ```rust
-// types.rs — inside register_builtins()
+// types.rs - inside register_builtins()
 self.register_builtin("my_func", &[Type::F64, Type::F64], Type::F64);
 ```
 
-### Layer 2: `ir.rs` — Add `fn_sigs` Entry
+### Layer 2: `ir.rs` - Add `fn_sigs` Entry
 
 ```rust
-// ir.rs — inside fn_sigs initialization
+// ir.rs - inside fn_sigs initialization
 sigs.insert("my_func".into(), (vec![IrType::F64, IrType::F64], IrType::F64));
 ```
 
-### Layer 3: `codegen.rs` — Add Name Mapping
+### Layer 3: `codegen.rs` - Add Name Mapping
 
 ```rust
-// codegen.rs — inside the match that maps .sl names to runtime symbols
+// codegen.rs - inside the match that maps .sl names to runtime symbols
 "my_func" => "slang_my_func",
 ```
 
-### Layer 4: `jit_symbols.rs` — Register Symbol Address
+### Layer 4: `jit_symbols.rs` - Register Symbol Address
 
 ```rust
-// jit_symbols.rs — inside register_jit_symbols()
+// jit_symbols.rs - inside register_jit_symbols()
 sym_as!(module, "slang_my_func", my_module::actual_rust_fn, fn(f64, f64) -> f64);
 ```
 
