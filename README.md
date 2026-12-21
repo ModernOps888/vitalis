@@ -23,6 +23,10 @@ self-modifying programs, genetic code evolution, and real-time fitness tracking.
 
 <br>
 
+<sub><b>Research Scope &amp; Versioning Note:</b> Vitalis is an experimental AI-assisted compiler and evolutionary codegen research testbed rather than a general-purpose production toolchain. Release tags (<code>v1333.x</code>) index iterative evolutionary build generations across the 450-module workspace rather than traditional manual SemVer major releases.</sub>
+
+<br>
+
 > **`fn main() -> i64 { println("Hello, Evolution."); 42 }`**
 
 <br>
